@@ -23,6 +23,18 @@ rojo serve
 rojo build -o build/game.rbxlx
 ```
 
+## Управление
+
+| Клавиша | Действие |
+|---|---|
+| WASD | движение |
+| Shift | разгон |
+| Ctrl или C | слайд |
+| Space | прыжок |
+
+Все числа движения — в `src/shared/Movement/Tuning.luau`.
+Игра пока принудительно от первого лица (`ForceFirstPerson`).
+
 ## Структура
 
 ```

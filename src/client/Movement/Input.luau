@@ -1,5 +1,5 @@
 --!strict
--- Ввод. Пока минимальный: WASD, Shift, Space.
+-- Ввод. Пока минимальный: WASD, Shift, Space, Ctrl/C.
 -- Позже заменяется на карту действий с переназначением клавиш.
 
 local UserInputService = game:GetService("UserInputService")
@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Input = {}
 
 local jumpPressed = false
+local slidePressed = false
 
 UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 	if processed then
@@ -16,6 +17,8 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 
 	if input.KeyCode == Enum.KeyCode.Space then
 		jumpPressed = true
+	elseif input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
+		slidePressed = true
 	end
 end)
 
@@ -73,6 +76,16 @@ end
 function Input.consumeJumpPress(): boolean
 	if jumpPressed then
 		jumpPressed = false
+		return true
+	end
+
+	return false
+end
+
+-- Возвращает true один раз на каждое нажатие слайда.
+function Input.consumeSlidePress(): boolean
+	if slidePressed then
+		slidePressed = false
 		return true
 	end
 

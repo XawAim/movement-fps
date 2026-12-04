@@ -11,11 +11,15 @@ local Movement = Shared:WaitForChild("Movement")
 local Tuning = require(Movement:WaitForChild("Tuning"))
 
 export type Body = {
+	humanoid: Humanoid,
+	root: BasePart,
 	isAlive: (self: Body) -> boolean,
 	isGrounded: (self: Body) -> boolean,
 	applyHorizontal: (self: Body, velocity: Vector3) -> (),
-	faceDirection: (self: Body, direction: Vector3) -> (),
+	setOrientation: (self: Body, yaw: number) -> (),
 	jump: (self: Body, velocity: number) -> (),
+	getVerticalVelocity: (self: Body) -> number,
+	getRootCFrame: (self: Body) -> CFrame,
 }
 
 local HumanoidBody = {}
@@ -34,6 +38,14 @@ function HumanoidBody.new(character: Model): Body
 	self.humanoid.UseJumpPower = true
 	self.humanoid.AutoRotate = false
 	self.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+
+	-- Если стандартный ввод всё же выбьет Humanoid из Physics (прыжок, посадка),
+	-- возвращаем его назад. Иначе Roblox начнёт тормозить нашу скорость.
+	self.humanoid.StateChanged:Connect(function(_, newState: Enum.HumanoidStateType)
+		if newState ~= Enum.HumanoidStateType.Physics and newState ~= Enum.HumanoidStateType.Dead then
+			self.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+		end
+	end)
 
 	self.rayParams = RaycastParams.new()
 	self.rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -60,22 +72,25 @@ function HumanoidBody:applyHorizontal(velocity: Vector3)
 	self.root.AssemblyLinearVelocity = Vector3.new(velocity.X, current.Y, velocity.Z)
 end
 
--- Поворачиваем только вокруг вертикали: тело смотрит туда, куда едет.
-function HumanoidBody:faceDirection(direction: Vector3)
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-
-	if flat.Magnitude < 1e-3 then
-		return
-	end
-
+-- Держим тело строго вертикально и поворачиваем по движению.
+-- Вызывается каждый кадр, в том числе в воздухе — иначе персонаж кувыркается.
+function HumanoidBody:setOrientation(yaw: number)
 	local position = self.root.Position
-	self.root.CFrame = CFrame.lookAt(position, position + flat.Unit)
+	self.root.CFrame = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
 end
 
 function HumanoidBody:jump(velocity: number)
 	local current = self.root.AssemblyLinearVelocity
 
 	self.root.AssemblyLinearVelocity = Vector3.new(current.X, velocity, current.Z)
+end
+
+function HumanoidBody:getVerticalVelocity(): number
+	return self.root.AssemblyLinearVelocity.Y
+end
+
+function HumanoidBody:getRootCFrame(): CFrame
+	return self.root.CFrame
 end
 
 return HumanoidBody
