@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Movement = Shared:WaitForChild("Movement")
+local Logger = require(Shared:WaitForChild("Logger"))
 local Tuning = require(Movement:WaitForChild("Tuning"))
 local Motor = require(Movement:WaitForChild("Motor"))
 
@@ -63,6 +64,8 @@ function Controller.start()
 
 	player.CharacterAdded:Connect(onCharacter)
 	RunService.RenderStepped:Connect(step)
+
+	Logger.info("Movement", "controller started")
 end
 
 return Controller
