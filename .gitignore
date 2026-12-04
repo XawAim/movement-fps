@@ -1,0 +1,23 @@
+# Build output
+build/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Rojo / tooling
+sourcemap.json
+.rokit/
+.aftman/
+.rojo/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# Secrets — never commit
+.env
+*.secret
