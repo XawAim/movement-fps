@@ -17,6 +17,8 @@ Planning artifacts derived from the Miro board export (`Movement FPS — Concept
 | `06-dependency-map.md` | Interfaces between systems + failure modes | Before changing a shared system |
 | `07-sprint-01.md` | The first two weeks, task by task | Day 1 |
 | `08-open-questions.md` | 27 questions with deadlines and defaults | Before decisions are invented in code |
+| `00-словарь.md` | Простые названия вместо кодов задач | Когда непонятно, что значит `MOV-03` |
+| `decisions/001-персонаж.md` | Свой мотор + стандартное тело Roblox | Перед работой над движением |
 
 ## Reading order
 
