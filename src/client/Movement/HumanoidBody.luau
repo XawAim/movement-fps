@@ -1,10 +1,5 @@
 --!strict
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Movement = Shared:WaitForChild("Movement")
-local Tuning = require(Movement:WaitForChild("Tuning"))
 
 -- Прослойка между мотором и телом.
 -- Мотор не знает про Humanoid. Всё, что ему нужно, умеет этот модуль.
@@ -39,20 +34,21 @@ function HumanoidBody.new(character: Model): Body
 	self.humanoid.AutoRotate = false
 	self.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 
-	-- Горизонтальный LinearVelocity: держит заданную скорость и гасит
-	-- сползание по склону. MaxForce по Y = 0, чтобы не ломать прыжок/гравитацию.
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "MovementAttachment"
-	attachment.Parent = self.root
+	-- Компенсация скатывающей силы на склонах: не блокирует движение,
+	-- а гасит только горизонтальную составляющую гравитации.
+	self.groundNormal = Vector3.yAxis
+	self.grounded = false
 
-	local horizontalVelocity = Instance.new("LinearVelocity")
-	horizontalVelocity.Name = "MovementVelocity"
-	horizontalVelocity.Attachment0 = attachment
-	horizontalVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
-	horizontalVelocity.MaxForce = Vector3.new(Tuning.GroundVelocityForce, 0, Tuning.GroundVelocityForce)
-	horizontalVelocity.Velocity = Vector3.zero
-	horizontalVelocity.Parent = self.root
-	self.horizontalVelocity = horizontalVelocity
+	local slopeForce = Instance.new("VectorForce")
+	slopeForce.Name = "SlopeCompensation"
+	slopeForce.Attachment0 = Instance.new("Attachment")
+	slopeForce.Attachment0.Name = "SlopeAttachment"
+	slopeForce.Attachment0.Parent = self.root
+	slopeForce.RelativeTo = Enum.ActuatorRelativeTo.World
+	slopeForce.ApplyAtCenterOfMass = true
+	slopeForce.Force = Vector3.zero
+	slopeForce.Parent = self.root
+	self.slopeForce = slopeForce
 
 	self.rayParams = RaycastParams.new()
 	self.rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -74,20 +70,35 @@ function HumanoidBody:isAlive(): boolean
 end
 
 function HumanoidBody:isGrounded(): boolean
-	if self.humanoid.FloorMaterial ~= Enum.Material.Air then
-		return true
-	end
-
-	-- В Physics FloorMaterial может оставаться Air. Тогда короткий луч
-	-- от root до пола по фактической высоте таза, а не фиксированные 3.5.
 	local distance = math.max(2.5, self.humanoid.HipHeight + self.root.Size.Y * 0.5 + 0.15)
 	local result = Workspace:Raycast(self.root.Position, Vector3.new(0, -distance, 0), self.rayParams)
-	return result ~= nil and result.Normal.Y > 0.7
+
+	self.grounded = result ~= nil and result.Normal.Y > 0.7
+	if result then
+		self.groundNormal = result.Normal
+	else
+		self.groundNormal = Vector3.yAxis
+	end
+	return self.grounded
+end
+
+function HumanoidBody:applySlopeCompensation()
+	if not self.grounded or self.groundNormal.Y > 0.999 then
+		self.slopeForce.Force = Vector3.zero
+		return
+	end
+
+	local gravity = Vector3.new(0, -Workspace.Gravity, 0)
+	local slopeAcceleration = gravity - self.groundNormal * gravity:Dot(self.groundNormal)
+	self.slopeForce.Force = -slopeAcceleration * self.root.AssemblyMass
 end
 
 function HumanoidBody:applyHorizontal(velocity: Vector3)
-	-- Вертикаль не трогаем: ей управляют гравитация и прыжок.
-	self.horizontalVelocity.Velocity = Vector3.new(velocity.X, 0, velocity.Z)
+	local current = self.root.AssemblyLinearVelocity
+
+	-- Вертикаль не трогаем: гравитация и прыжок остаются физике.
+	self.root.AssemblyLinearVelocity = Vector3.new(velocity.X, current.Y, velocity.Z)
+	self:applySlopeCompensation()
 end
 
 function HumanoidBody:setVerticalVelocity(velocity: number)

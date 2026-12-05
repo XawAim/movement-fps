@@ -9,10 +9,6 @@ local Tuning = {
 	TacSprintSpeed = 22,
 	CrouchSpeed = 5,
 
-	-- Горизонтальная сила, которая держит скорость на склонах и не даёт
-	-- гравитации утаскивать персонажа вниз. Вертикаль остаётся физике.
-	GroundVelocityForce = 100000,
-
 	-- Отклик, студы/сек^2
 	GroundAccel = 120,
 	GroundFriction = 100,
@@ -26,8 +22,9 @@ local Tuning = {
 	CoyoteTime = 0.12,
 	-- Короткая пауза; анти-бхоп держится на свежем нажатии Space, а не на длинном КД.
 	JumpCooldown = 0.3,
-	-- Серия прыжков: режем только высоту, как в BO6. Горизонталь
-	-- сохраняется; длина падает из-за меньшего airtime.
+	JumpCooldownStep = 0.06,
+	MaxJumpCooldown = 0.66,
+	-- Серия прыжков: режем высоту и горизонталь совсем немного.
 	JumpFalloff = 0.95,
 	MinJumpVelocityScale = 0.75,
 	JumpHorizontalFalloff = 0.95,

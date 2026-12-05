@@ -237,10 +237,10 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	if canJump then
 		jump = true
 		jumpBuffer = 0
-		jumpCooldown = Tuning.JumpCooldown
 		coyote = 0
 		jumpChain += 1
 		jumpChainReset = 0
+		jumpCooldown = math.min(Tuning.MaxJumpCooldown, Tuning.JumpCooldown + (jumpChain - 1) * Tuning.JumpCooldownStep)
 
 		local velocityScale = math.max(Tuning.MinJumpVelocityScale, Tuning.JumpFalloff ^ math.max(0, jumpChain - 1))
 		verticalImpulse = Tuning.JumpVelocity * velocityScale
