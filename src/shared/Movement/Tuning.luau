@@ -24,9 +24,11 @@ local Tuning = {
 	JumpCooldown = 0.3,
 	-- Серия прыжков: режем только высоту, как в BO6. Горизонталь
 	-- сохраняется; длина падает из-за меньшего airtime.
-	JumpFalloff = 0.8,
-	MinJumpVelocityScale = 0.3,
+	JumpFalloff = 0.95,
+	MinJumpVelocityScale = 0.75,
 	JumpChainResetTime = 1.2,
+	-- Слайд-прыжок: совсем небольшой занос, чуть выше обычного спринта.
+	SlideJumpSpeedBonus = 1.5,
 	MaxStepDt = 1 / 20,
 	GroundRayLength = 3.5,
 

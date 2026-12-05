@@ -245,8 +245,13 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 			sliding = false
 			slideTime = 0
 			slideCooldown = Tuning.SlideCooldown
+
+			-- Сохраняем лишь лёгкий занос, а не полную скорость слайда.
+			local maxHorizontal = Tuning.SprintSpeed + Tuning.SlideJumpSpeedBonus
+			if flat.Magnitude > maxHorizontal and flat.Magnitude > 1e-3 then
+				flat = flat.Unit * maxHorizontal
+			end
 		end
-		-- Слайд-прыжок сохраняет момент: как в BO6.
 	end
 
 	-- Управление скоростью по состоянию.
