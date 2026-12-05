@@ -9,6 +9,39 @@ local Config = require(Shared:WaitForChild("Config"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ServiceRegistry = require(Shared:WaitForChild("ServiceRegistry"))
+local TestGuns = require(Shared:WaitForChild("Weapons"):WaitForChild("TestGuns"))
+
+local Workspace = game:GetService("Workspace")
+local Assets = ReplicatedStorage:WaitForChild("Assets")
+local gunsFolder = Assets:FindFirstChild("Guns")
+if not gunsFolder then
+	gunsFolder = Instance.new("Folder")
+	gunsFolder.Name = "Guns"
+	gunsFolder.Parent = Assets
+end
+
+local gunNames: { string } = {}
+for _, gun in TestGuns do
+	table.insert(gunNames, gun.asset)
+	for _, alias in gun.aliases do
+		table.insert(gunNames, alias)
+	end
+end
+
+local movedGuns = 0
+for _, candidate in Workspace:GetDescendants() do
+	if candidate:IsA("Model") then
+		for _, name in gunNames do
+			if string.lower(candidate.Name) == string.lower(name) then
+				candidate.Parent = gunsFolder
+				movedGuns += 1
+				print("[GunRegistry] moved " .. candidate.Name)
+				break
+			end
+		end
+	end
+end
+print(string.format("[GunRegistry] ready, %d guns", movedGuns))
 
 local configOk, configError = Config.validate()
 assert(configOk, "[Config] " .. tostring(configError))
