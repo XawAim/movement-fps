@@ -162,6 +162,11 @@ function HeldWeapon.build(assetName: string?): Built?
 	end
 
 	model:PivotTo(CFrame.new())
+	-- Дефолтный HoneyBadger приходит стволом назад; разворачиваем вокруг
+	-- вертикальной оси, не меняя точку крепления.
+	if template.Name == "HoneyBadger" then
+		model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.pi, 0))
+	end
 
 	local root = Instance.new("Part")
 	root.Name = "Root"
