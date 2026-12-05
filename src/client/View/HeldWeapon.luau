@@ -114,8 +114,27 @@ function HeldWeapon.build(assetName: string?): Built?
 		return nil
 	end
 
-	local model = template:Clone() :: Model
+	template.Archivable = true
+	local model = template:Clone() :: Model?
+	if not model then
+		warn("[HeldWeapon] clone failed for " .. template:GetFullName())
+		return nil
+	end
+
+	local before = 0
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			before += 1
+		end
+	end
 	stripOptionalParts(model)
+	local after = 0
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			after += 1
+		end
+	end
+	print(string.format("[HeldWeapon] %s parts %d -> %d", template.Name, before, after))
 	model.Name = "HeldWeapon"
 	model.PrimaryPart = nil
 
@@ -128,6 +147,7 @@ function HeldWeapon.build(assetName: string?): Built?
 	local _, size = model:GetBoundingBox()
 	local longest = math.max(size.X, math.max(size.Y, size.Z))
 	if longest < 1e-3 then
+		warn("[HeldWeapon] zero bbox for " .. template.Name)
 		model:Destroy()
 		return nil
 	end
