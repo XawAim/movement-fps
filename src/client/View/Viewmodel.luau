@@ -125,8 +125,10 @@ function Viewmodel.start(): Handle
 	local function equipWeapon(assetName: string)
 		local nextBuilt = HeldWeapon.build(assetName)
 		if not nextBuilt then
+			warn("[Weapons] failed to build " .. assetName)
 			return
 		end
+		print("[Weapons] equip " .. assetName)
 		built.model:Destroy()
 		built = nextBuilt
 		model = nextBuilt.model
@@ -136,6 +138,41 @@ function Viewmodel.start(): Handle
 		if currentCamera then
 			model.Parent = currentCamera
 		end
+	end
+
+	local weaponBar = Instance.new("Frame")
+	weaponBar.Name = "WeaponBar"
+	weaponBar.AnchorPoint = Vector2.new(0.5, 1)
+	weaponBar.Position = UDim2.new(0.5, 0, 1, -44)
+	weaponBar.Size = UDim2.fromOffset(760, 30)
+	weaponBar.BackgroundTransparency = 1
+	weaponBar.Parent = playerGui
+
+	local weaponLayout = Instance.new("UIListLayout")
+	weaponLayout.FillDirection = Enum.FillDirection.Horizontal
+	weaponLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	weaponLayout.Padding = UDim.new(0, 4)
+	weaponLayout.Parent = weaponBar
+
+	for index, gun in TestGuns do
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.fromOffset(64, 26)
+		button.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
+		button.BackgroundTransparency = 0.2
+		button.BorderSizePixel = 0
+		button.Font = Enum.Font.GothamMedium
+		button.TextSize = 11
+		button.TextColor3 = Color3.fromRGB(225, 230, 238)
+		button.Text = string.format("%d %s", if index == 10 then 0 else index, gun.display)
+		button.Parent = weaponBar
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 5)
+		corner.Parent = button
+
+		button.Activated:Connect(function()
+			equipWeapon(gun.asset)
+		end)
 	end
 
 	local actionGui = Instance.new("ScreenGui")

@@ -58,16 +58,31 @@ local OPTIONAL_PARTS = {
 }
 
 local function stripOptionalParts(model: Model)
+	local parts: { BasePart } = {}
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
-			local lower = string.lower(descendant.Name)
-			for _, pattern in OPTIONAL_PARTS do
-				if string.find(lower, pattern, 1, true) then
-					descendant:Destroy()
-					break
-				end
+			table.insert(parts, descendant)
+		end
+	end
+
+	local removable: { BasePart } = {}
+	for _, part in parts do
+		local lower = string.lower(part.Name)
+		for _, pattern in OPTIONAL_PARTS do
+			if string.find(lower, pattern, 1, true) then
+				table.insert(removable, part)
+				break
 			end
 		end
+	end
+
+	-- Не оставляем пустую базовую модель: если фильтр съедает всё,
+	-- лучше показать исходник, чем невидимый ствол.
+	if #parts - #removable < 1 then
+		return
+	end
+	for _, part in removable do
+		part:Destroy()
 	end
 end
 
