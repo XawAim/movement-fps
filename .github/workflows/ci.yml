@@ -37,6 +37,17 @@ jobs:
           files=$(find src tests -type f \( -name '*.luau' -o -name '*.lua' \) 2>/dev/null || true)
           if [ -n "$files" ]; then selene $files; else echo "no Luau files yet"; fi
 
+      - name: Install Lune
+        run: |
+          set -euo pipefail
+          curl -sSL -o /tmp/lune.zip https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip
+          unzip -oq /tmp/lune.zip -d "$HOME/.local/bin"
+          chmod +x "$HOME/.local/bin/lune"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Unit tests
+        run: lune run tests/run.luau
+
       - name: Build place
         run: |
           mkdir -p build

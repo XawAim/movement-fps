@@ -10,6 +10,9 @@ local Logger = require(Shared:WaitForChild("Logger"))
 
 local Controller = require(script.Parent.Movement.Controller)
 
+local configOk, configError = Config.validate()
+assert(configOk, "[Config] " .. tostring(configError))
+
 Logger.info("Client", string.format("boot v%s (%s)", Config.Version, Config.Environment))
 
 Controller.start()

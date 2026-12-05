@@ -1,24 +1,35 @@
 --!strict
 -- Чистая математика движения. Никакого Roblox API, кроме типа Vector3.
--- Именно поэтому мотор можно менять на своё тело без переписывания.
+-- Модель ближе к COD, чем к Quake: земля резкая, моментум живёт в слайде,
+-- дайве и воздухе.
 
 local Tuning = require(script.Parent.Tuning)
 
 export type State = {
 	velocity: Vector3,
 	jumpBuffer: number,
+	jumpCooldown: number,
 	coyote: number,
 	sliding: boolean,
 	slideTime: number,
 	slideCooldown: number,
-	slideDirection: Vector3,
+	slidingDirection: Vector3,
+	diving: boolean,
+	diveTime: number,
+	proneTime: number,
+	crouching: boolean,
+	tacSprintTime: number,
+	tacSprintCooldown: number,
 }
 
 export type Input = {
 	direction: Vector3, -- мировое направление, уже относительно камеры
-	sprint: boolean,
-	jump: boolean, -- нажатие в этом кадре (не «зажато»)
-	slide: boolean, -- нажатие в этом кадре
+	sprint: boolean, -- удержание
+	tacSprint: boolean, -- запрос двойным Shift
+	crouch: boolean, -- удержание
+	slide: boolean, -- нажатие
+	dive: boolean, -- нажатие
+	jump: boolean, -- нажатие
 }
 
 export type Ground = {
@@ -28,6 +39,7 @@ export type Ground = {
 export type Result = {
 	state: State,
 	jump: boolean,
+	verticalImpulse: number,
 }
 
 local Motor = {}
@@ -36,11 +48,18 @@ function Motor.newState(): State
 	return {
 		velocity = Vector3.zero,
 		jumpBuffer = 0,
+		jumpCooldown = 0,
 		coyote = 0,
 		sliding = false,
 		slideTime = 0,
 		slideCooldown = 0,
-		slideDirection = Vector3.zero,
+		slidingDirection = Vector3.zero,
+		diving = false,
+		diveTime = 0,
+		proneTime = 0,
+		crouching = false,
+		tacSprintTime = 0,
+		tacSprintCooldown = 0,
 	}
 end
 
@@ -60,6 +79,16 @@ local function moveTowards(current: Vector3, target: Vector3, maxDelta: number):
 	return current + delta.Unit * maxDelta
 end
 
+local function horizontalDirection(flat: Vector3, direction: Vector3): Vector3
+	if flat.Magnitude > 0.1 then
+		return flat.Unit
+	end
+	if direction.Magnitude > 0.01 then
+		return direction.Unit
+	end
+	return Vector3.zero
+end
+
 function Motor.step(state: State, input: Input, ground: Ground, dt: number): Result
 	local clampedDt = math.clamp(dt, 0, Tuning.MaxStepDt)
 
@@ -74,59 +103,115 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 
 	-- Таймеры.
 	local coyote = if grounded then Tuning.CoyoteTime else math.max(state.coyote - clampedDt, 0)
-	local slideCooldown = math.max(state.slideCooldown - clampedDt, 0)
 	local jumpBuffer = math.max(state.jumpBuffer - clampedDt, 0)
+	local jumpCooldown = math.max(state.jumpCooldown - clampedDt, 0)
+	local slideCooldown = math.max(state.slideCooldown - clampedDt, 0)
+	local proneTime = math.max(state.proneTime - clampedDt, 0)
+	local diveTime = state.diveTime
+	local tacSprintCooldown = math.max(state.tacSprintCooldown - clampedDt, 0)
+	local tacSprintTime = state.tacSprintTime
 
 	if input.jump then
 		jumpBuffer = Tuning.JumpBufferTime
 	end
 
-	local sliding = state.sliding
-	local slideTime = state.slideTime
-	local slideDirection = state.slideDirection
-
-	-- Начало слайда: нужна земля, скорость и отсутствие кулдауна.
-	local speed = flat.Magnitude
-	if input.slide and not sliding and grounded and slideCooldown <= 0 and speed >= Tuning.SlideMinSpeed then
-		sliding = true
-		slideTime = 0
-
-		if speed > 0.1 then
-			slideDirection = flat.Unit
-		elseif direction.Magnitude > 0.01 then
-			slideDirection = direction.Unit
-		else
-			slideDirection = Vector3.zero
-		end
-
-		flat = slideDirection * math.max(speed, Tuning.SlideSpeed)
+	-- Тактический спринт: включается двойным Shift, живёт ограниченно, потом откат.
+	if input.tacSprint and input.sprint and grounded and tacSprintCooldown <= 0 and tacSprintTime <= 0 then
+		tacSprintTime = Tuning.TacSprintDuration
 	end
 
-	-- Жизнь слайда: лёгкое управление, слабое трение, конец по времени или скорости.
+	if not input.sprint then
+		if tacSprintTime > 0 then
+			tacSprintCooldown = Tuning.TacSprintCooldown
+		end
+		tacSprintTime = 0
+	elseif tacSprintTime > 0 then
+		tacSprintTime -= clampedDt
+		if tacSprintTime <= 0 then
+			tacSprintTime = 0
+			tacSprintCooldown = Tuning.TacSprintCooldown
+		end
+	end
+
+	local sliding = state.sliding
+	local slideTime = state.slideTime
+	local slidingDirection = state.slidingDirection
+	local diving = state.diving
+	local crouching = false
+	local jump = false
+	local verticalImpulse = 0
+
+	local speed = flat.Magnitude
+
+	-- Дайв: рывок в направлении движения с небольшим подскоком.
+	if input.dive and grounded and not diving and not sliding and proneTime <= 0 and speed >= Tuning.DiveMinSpeed then
+		local diveDirection = horizontalDirection(flat, direction)
+		diving = true
+		diveTime = 0
+		flat = diveDirection * math.max(speed, Tuning.DiveSpeed)
+		verticalImpulse = Tuning.DiveUpVelocity
+	end
+
+	-- Слайд: только с земли, с разгона.
+	if
+		input.slide
+		and grounded
+		and not sliding
+		and not diving
+		and proneTime <= 0
+		and slideCooldown <= 0
+		and speed >= Tuning.SlideMinSpeed
+	then
+		sliding = true
+		slideTime = 0
+		slidingDirection = horizontalDirection(flat, direction)
+		flat = slidingDirection * math.max(speed, Tuning.SlideSpeed)
+	end
+
+	-- Жизнь слайда: слабое управление, быстрое трение, отмена повторным нажатием.
 	if sliding then
 		slideTime += clampedDt
 
-		if direction.Magnitude > 0.01 then
-			flat += direction * (Tuning.SlideSteerAccel * clampedDt)
-		end
-
-		local magnitude = flat.Magnitude
-		if magnitude > 0 then
-			flat = flat.Unit * math.max(magnitude - Tuning.SlideFriction * clampedDt, 0)
-		end
-
-		if slideTime >= Tuning.SlideDuration or not grounded or flat.Magnitude < Tuning.SlideEndSpeed then
+		if input.slide and slideTime > 0.05 then
 			sliding = false
 			slideCooldown = Tuning.SlideCooldown
+		else
+			-- Кадр старта — пик рывка, трение начинается со следующего.
+			if slideTime > clampedDt + 1e-6 then
+				if direction.Magnitude > 0.01 then
+					flat += direction * (Tuning.SlideSteerAccel * clampedDt)
+				end
+
+				local magnitude = flat.Magnitude
+				if magnitude > 0 then
+					flat = flat.Unit * math.max(magnitude - Tuning.SlideFriction * clampedDt, 0)
+				end
+			end
+
+			if slideTime >= Tuning.SlideDuration or not grounded or flat.Magnitude < Tuning.SlideEndSpeed then
+				sliding = false
+				slideCooldown = Tuning.SlideCooldown
+			end
 		end
 	end
 
-	-- Прыжок: буфер + coyote time. Прыжок со слайда сохраняет горизонтальную скорость.
-	local jump = false
-	if jumpBuffer > 0 and (grounded or coyote > 0) then
+	-- Жизнь дайва: управление отключено, приземление переводит в лежание.
+	diveTime += clampedDt
+	if diving and grounded and diveTime > Tuning.DiveMinAirTime then
+		diving = false
+		proneTime = Tuning.ProneTime
+		slideCooldown = math.max(slideCooldown, Tuning.SlideCooldown)
+	end
+
+	-- Прыжок. Дайв и лежание прыгать не дают, слайд — даёт.
+	local canJump = jumpBuffer > 0 and (grounded or coyote > 0) and not diving and proneTime <= 0 and jumpCooldown <= 0
+
+	if canJump then
 		jump = true
 		jumpBuffer = 0
+		jumpCooldown = Tuning.JumpCooldown
 		coyote = 0
+		verticalImpulse = Tuning.JumpVelocity
 
 		if sliding then
 			sliding = false
@@ -134,23 +219,41 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 		end
 	end
 
-	-- Горизонтальная скорость по состоянию.
-	if not sliding then
-		if grounded then
-			local maxSpeed = if input.sprint then Tuning.SprintSpeed else Tuning.WalkSpeed
+	-- Управление скоростью по состоянию.
+	crouching = grounded and input.crouch and not sliding and not diving
 
-			if flat.Magnitude > maxSpeed + 0.01 then
-				-- Выше лимита не режем мгновенно: даём инерции погаснуть.
-				flat = moveTowards(flat, flat.Unit * maxSpeed, Tuning.OverSpeedFriction * clampedDt)
+	if proneTime > 0 then
+		flat = moveTowards(flat, Vector3.zero, Tuning.ProneFriction * clampedDt)
+	elseif not diving and not sliding then
+		-- Дайв не рулит, у слайда своё управление через SlideSteerAccel.
+		if grounded then
+			local targetSpeed: number
+
+			if input.crouch then
+				targetSpeed = Tuning.CrouchSpeed
+			elseif input.sprint then
+				targetSpeed = if tacSprintTime > 0 then Tuning.TacSprintSpeed else Tuning.SprintSpeed
 			else
-				local target = direction * maxSpeed
+				targetSpeed = Tuning.WalkSpeed
+			end
+
+			if flat.Magnitude > targetSpeed + 0.01 then
+				flat = moveTowards(flat, flat.Unit * targetSpeed, Tuning.OverSpeedFriction * clampedDt)
+			else
+				local target = direction * targetSpeed
 				local acceleration = if direction.Magnitude > 0.01 then Tuning.GroundAccel else Tuning.GroundFriction
 				flat = moveTowards(flat, target, acceleration * clampedDt)
 			end
 		else
 			-- В воздухе без ввода не тормозим: моментум сохраняется.
 			if direction.Magnitude > 0.01 then
-				local cruise = if input.sprint then Tuning.SprintSpeed else Tuning.WalkSpeed
+				local cruise: number
+				if input.sprint then
+					cruise = if tacSprintTime > 0 then Tuning.TacSprintSpeed else Tuning.SprintSpeed
+				else
+					cruise = Tuning.WalkSpeed
+				end
+
 				local targetSpeed = math.max(cruise, flat.Magnitude)
 				flat = moveTowards(flat, direction * targetSpeed, Tuning.AirAccel * clampedDt)
 			end
@@ -161,13 +264,21 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 		state = {
 			velocity = Vector3.new(flat.X, state.velocity.Y, flat.Z),
 			jumpBuffer = jumpBuffer,
+			jumpCooldown = jumpCooldown,
 			coyote = coyote,
 			sliding = sliding,
 			slideTime = slideTime,
 			slideCooldown = slideCooldown,
-			slideDirection = slideDirection,
+			slidingDirection = slidingDirection,
+			diving = diving,
+			diveTime = diveTime,
+			proneTime = proneTime,
+			crouching = crouching,
+			tacSprintTime = tacSprintTime,
+			tacSprintCooldown = tacSprintCooldown,
 		},
 		jump = jump,
+		verticalImpulse = verticalImpulse,
 	}
 end
 

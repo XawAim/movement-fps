@@ -16,8 +16,8 @@ export type Body = {
 	isAlive: (self: Body) -> boolean,
 	isGrounded: (self: Body) -> boolean,
 	applyHorizontal: (self: Body, velocity: Vector3) -> (),
+	setVerticalVelocity: (self: Body, velocity: number) -> (),
 	setOrientation: (self: Body, yaw: number) -> (),
-	jump: (self: Body, velocity: number) -> (),
 	getVerticalVelocity: (self: Body) -> number,
 	getRootCFrame: (self: Body) -> CFrame,
 }
@@ -72,17 +72,19 @@ function HumanoidBody:applyHorizontal(velocity: Vector3)
 	self.root.AssemblyLinearVelocity = Vector3.new(velocity.X, current.Y, velocity.Z)
 end
 
+function HumanoidBody:setVerticalVelocity(velocity: number)
+	local current = self.root.AssemblyLinearVelocity
+
+	self.root.AssemblyLinearVelocity = Vector3.new(current.X, velocity, current.Z)
+end
+
 -- Держим тело строго вертикально и поворачиваем по движению.
 -- Вызывается каждый кадр, в том числе в воздухе — иначе персонаж кувыркается.
 function HumanoidBody:setOrientation(yaw: number)
 	local position = self.root.Position
 	self.root.CFrame = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
-end
-
-function HumanoidBody:jump(velocity: number)
-	local current = self.root.AssemblyLinearVelocity
-
-	self.root.AssemblyLinearVelocity = Vector3.new(current.X, velocity, current.Z)
+	-- Гасим накопленное вращение: иначе физика продолжает крутить тело между кадрами.
+	self.root.AssemblyAngularVelocity = Vector3.zero
 end
 
 function HumanoidBody:getVerticalVelocity(): number

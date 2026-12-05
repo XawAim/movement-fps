@@ -49,7 +49,8 @@ local function collectIds(character: Model): { [string]: string }
 end
 
 function Animations.new(character: Model, humanoid: Humanoid): Handle
-	local animate = character:FindFirstChild("Animate")
+	-- Animate появляется вместе с персонажем, но не гарантированно к первому кадру.
+	local animate = character:WaitForChild("Animate", 3)
 	if animate and animate:IsA("BaseScript") then
 		animate.Disabled = true
 	end

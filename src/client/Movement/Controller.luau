@@ -18,6 +18,7 @@ local Input = require(script.Parent.Input)
 
 local clientRoot = script.Parent.Parent
 local CameraFx = require(clientRoot:WaitForChild("Camera"):WaitForChild("CameraFx"))
+local Hud = require(clientRoot:WaitForChild("Debug"):WaitForChild("Hud"))
 local Viewmodel = require(clientRoot:WaitForChild("View"):WaitForChild("Viewmodel"))
 
 local Controller = {}
@@ -26,8 +27,12 @@ local player = Players.LocalPlayer
 local body: HumanoidBody.Body? = nil
 local animations: Animations.Handle? = nil
 local viewmodel: Viewmodel.Handle? = nil
+local hud: Hud.Handle? = nil
 local state: Motor.State = Motor.newState()
 local facingYaw = 0
+local thirdPerson = Tuning.DefaultThirdPerson
+local wasGrounded = true
+local hudTimer = 0
 
 local function yawOf(cframe: CFrame): number
 	local look = cframe.LookVector
@@ -43,7 +48,7 @@ local function horizontalSpeed(velocity: Vector3): number
 	return Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 end
 
--- Насколько ввод уходит вбок относительно камеры: для наклона на слайде.
+-- Насколько ввод уходит вбок относительно камеры: для наклона камеры.
 local function lateralInput(direction: Vector3): number
 	local camera = Workspace.CurrentCamera
 	if not camera or direction.Magnitude < 0.01 then
@@ -59,6 +64,43 @@ local function lateralInput(direction: Vector3): number
 	return direction:Dot(flatRight.Unit)
 end
 
+local function describeState(current: Motor.State, grounded: boolean, sprinting: boolean): string
+	if current.proneTime > 0 then
+		return "PRONE"
+	end
+	if current.diving then
+		return "DIVE"
+	end
+	if current.sliding then
+		return "SLIDE"
+	end
+	if not grounded then
+		return "AIR"
+	end
+	if current.tacSprintTime > 0 then
+		return "TAC SPRINT"
+	end
+	if current.crouching then
+		return "CROUCH"
+	end
+	if sprinting then
+		return "SPRINT"
+	end
+	if horizontalSpeed(current.velocity) > 1 then
+		return "RUN"
+	end
+	return "IDLE"
+end
+
+local function applyView()
+	CameraFx.setThirdPerson(thirdPerson)
+
+	local currentViewmodel = viewmodel
+	if currentViewmodel then
+		currentViewmodel.setVisible(not thirdPerson)
+	end
+end
+
 local function onCharacter(character: Model)
 	local newBody = HumanoidBody.new(character)
 
@@ -66,13 +108,27 @@ local function onCharacter(character: Model)
 	animations = Animations.new(character, newBody.humanoid)
 	state = Motor.newState()
 	facingYaw = yawOf(newBody:getRootCFrame())
+	wasGrounded = true
 
 	CameraFx.setHumanoid(newBody.humanoid)
 end
 
 local function step(dt: number)
-	local currentBody = body
+	if Input.consumeViewToggle() then
+		if Tuning.AllowThirdPerson then
+			thirdPerson = not thirdPerson
+		else
+			thirdPerson = false
+		end
+		applyView()
+	end
 
+	local currentHud = hud
+	if currentHud and Input.consumeHudToggle() then
+		currentHud.toggle()
+	end
+
+	local currentBody = body
 	if not currentBody or not currentBody:isAlive() then
 		return
 	end
@@ -83,8 +139,11 @@ local function step(dt: number)
 	local input: Motor.Input = {
 		direction = direction,
 		sprint = Input.isSprinting(),
-		jump = Input.consumeJumpPress(),
+		tacSprint = Input.consumeTacSprint(),
+		crouch = Input.isCrouching(),
 		slide = Input.consumeSlidePress(),
+		dive = Input.consumeDivePress(),
+		jump = Input.consumeJumpPress(),
 	}
 
 	local result = Motor.step(state, input, { grounded = grounded }, dt)
@@ -92,43 +151,59 @@ local function step(dt: number)
 
 	currentBody:applyHorizontal(state.velocity)
 
-	-- Держим тело вертикально всегда, а направление меняем только на земле:
-	-- в воздухе персонаж не должен разворачиваться против прыжка.
-	if grounded and direction.Magnitude > 0.01 and not state.sliding then
+	if result.verticalImpulse > 0 then
+		currentBody:setVerticalVelocity(result.verticalImpulse)
+	end
+
+	-- Держим тело вертикально всегда, а направление меняем только на земле.
+	if grounded and direction.Magnitude > 0.01 and not state.sliding and not state.diving then
 		local targetYaw = math.atan2(-direction.X, -direction.Z)
 		facingYaw = lerpAngle(facingYaw, targetYaw, 1 - math.exp(-16 * dt))
 	end
 
 	currentBody:setOrientation(facingYaw)
 
-	if result.jump then
-		currentBody:jump(Tuning.JumpVelocity)
-	end
-
 	local vertical = currentBody:getVerticalVelocity()
 	local speed = horizontalSpeed(state.velocity)
 
+	-- Кик камеры при жёстком приземлении.
+	if grounded and not wasGrounded and vertical < -20 then
+		CameraFx.impulse(math.clamp(-vertical * Tuning.LandingKickScale, 0, Tuning.LandingKickMax))
+	end
+	wasGrounded = grounded
+
 	local currentAnimations = animations
 	if currentAnimations then
-		currentAnimations:update({
+		currentAnimations.update({
 			grounded = grounded,
 			speed = speed,
-			sliding = state.sliding,
+			sliding = state.sliding or state.diving or state.proneTime > 0,
 			verticalVelocity = vertical,
 		})
 	end
 
-	-- Камера: FOV на разгон и слайд, просадка и наклон на слайде.
+	-- Камера: FOV на разгон, просадка и наклон на слайде.
+	local lateral = lateralInput(direction)
 	local fovAdd = 0
 	local drop = 0
-	local roll = 0
+	local roll = -lateral * Tuning.StrafeRoll
 
-	if state.sliding then
+	if state.proneTime > 0 then
+		drop = Tuning.ProneCameraDrop
+		roll = 0
+	elseif state.diving then
+		fovAdd = Tuning.DiveFovAdd
+		drop = Tuning.DiveCameraDrop
+		roll = 0
+	elseif state.sliding then
 		fovAdd = Tuning.SlideFovAdd
 		drop = Tuning.SlideCameraDrop
-		roll = -lateralInput(direction) * Tuning.SlideRoll
+		roll = -lateral * Tuning.SlideRoll
+	elseif state.crouching then
+		drop = Tuning.CrouchCameraDrop
+		roll = 0
 	elseif input.sprint and speed > Tuning.WalkSpeed + 0.5 then
-		fovAdd = Tuning.SprintFovAdd
+		fovAdd = if state.tacSprintTime > 0 then Tuning.TacSprintFovAdd else Tuning.SprintFovAdd
 	end
 
 	CameraFx.setTarget(Tuning.BaseFov + fovAdd, drop, roll)
@@ -140,14 +215,39 @@ local function step(dt: number)
 			grounded = grounded,
 			sprinting = input.sprint,
 			sliding = state.sliding,
+			crouching = state.crouching,
+			diving = state.diving,
+			prone = state.proneTime > 0,
 			verticalVelocity = vertical,
 		})
+	end
+
+	-- Панель обновляем 10 раз в секунду, чтобы не сыпать строками каждый кадр.
+	if currentHud then
+		hudTimer += dt
+		if hudTimer >= 0.1 then
+			hudTimer = 0
+			currentHud.set(
+				string.format(
+					"%-10s %5.1f  %-6s  %s   tac %.1f  slide %.1f",
+					describeState(state, grounded, input.sprint),
+					speed,
+					if grounded then "ground" else "air",
+					if thirdPerson then "3rd" else "1st",
+					state.tacSprintCooldown,
+					state.slideCooldown
+				)
+			)
+		end
 	end
 end
 
 function Controller.start()
 	CameraFx.start(player)
 	viewmodel = Viewmodel.start()
+	hud = Hud.start()
+
+	applyView()
 
 	if player.Character then
 		onCharacter(player.Character)

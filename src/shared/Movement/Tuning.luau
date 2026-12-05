@@ -3,45 +3,77 @@
 -- а не финальные значения. Меняются в одном месте, без правки логики.
 
 local Tuning = {
-	-- Горизонтальные скорости, студы/сек
+	-- Скорости, студы/сек
 	WalkSpeed = 16,
 	SprintSpeed = 23,
+	TacSprintSpeed = 28,
+	CrouchSpeed = 6,
 
-	-- Разгон и торможение, студы/сек^2
-	GroundAccel = 80,
-	GroundFriction = 55,
-	AirAccel = 32,
+	-- Отклик, студы/сек^2
+	GroundAccel = 150,
+	GroundFriction = 120,
+	AirAccel = 45,
 	-- Как быстро гасим скорость выше лимита (после слайда, прыжка со слайда)
-	OverSpeedFriction = 22,
+	OverSpeedFriction = 30,
 
-	-- Прыжок: начальная скорость вверх, студы/сек
-	JumpVelocity = 52,
-	-- Сколько времени помним нажатие прыжка до приземления
+	-- Прыжок. 34 — гипотеза: ниже нынешних 46, без «лунного» баунса.
+	JumpVelocity = 34,
 	JumpBufferTime = 0.15,
-	-- Можно прыгнуть чуть после того, как сошёл с края
 	CoyoteTime = 0.12,
-
-	-- Защита от гигантского шага при лаге
+	-- Пауза между прыжками: не даёт превращать игру в баннихоп.
+	JumpCooldown = 0.8,
 	MaxStepDt = 1 / 20,
-	-- Дальность проверки земли вниз от корня персонажа
 	GroundRayLength = 3.5,
 
+	-- Тактический спринт
+	TacSprintDuration = 2.5,
+	TacSprintCooldown = 5,
+	-- Окно двойного нажатия Shift
+	TacSprintDoubleTapTime = 0.28,
+
 	-- Слайд
-	SlideSpeed = 32,
-	SlideDuration = 0.8,
-	SlideFriction = 5,
-	SlideSteerAccel = 18,
-	SlideMinSpeed = 10,
-	SlideEndSpeed = 16,
-	SlideCooldown = 0.3,
+	SlideSpeed = 31,
+	SlideDuration = 0.55,
+	SlideFriction = 14,
+	SlideSteerAccel = 12,
+	SlideMinSpeed = 18,
+	SlideEndSpeed = 14,
+	SlideCooldown = 0.25,
+
+	-- Дайв и лежание
+	DiveSpeed = 27,
+	DiveUpVelocity = 9,
+	DiveMinSpeed = 18,
+	DiveMinAirTime = 0.12,
+	ProneTime = 0.55,
+	ProneFriction = 90,
 
 	-- Камера и ощущение
-	ForceFirstPerson = true,
-	BaseFov = 70,
-	SprintFovAdd = 5,
-	SlideFovAdd = 12,
-	SlideCameraDrop = 1.2,
-	SlideRoll = math.rad(8),
+	DefaultThirdPerson = false,
+	-- MVP: только первый вид. Третий остаётся dev-инструментом.
+	AllowThirdPerson = false,
+	ThirdPersonShoulderOffset = 0,
+	ThirdPersonMinZoom = 10,
+	ThirdPersonMaxZoom = 16,
+	FirstPersonZoom = 0.5,
+	CrouchCameraDrop = 1.1,
+	LandingKickScale = 0,
+	LandingKickMax = 0,
+	ViewmodelLandingDipScale = 0,
+	ViewmodelLandingDipMax = 0,
+	CameraImpulseDecay = 9,
+	BaseFov = 80,
+	SprintFovAdd = 3,
+	TacSprintFovAdd = 6,
+	SlideFovAdd = 8,
+	DiveFovAdd = 5,
+	SlideCameraDrop = 1.1,
+	ProneCameraDrop = 1.5,
+	DiveCameraDrop = 0.6,
+	SlideRoll = math.rad(7),
+	StrafeRoll = math.rad(2),
+	AimFov = 55,
+	AimLerp = 12,
 	FovLerp = 8,
 	RollLerp = 7,
 	DropLerp = 9,

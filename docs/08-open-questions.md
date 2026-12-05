@@ -1,4 +1,6 @@
 # 08 — OPEN QUESTIONS
+
+**Решения 2026-12-04 (G0 packet):** OQ-01, OQ-02, OQ-05, OQ-08 (P1), OQ-19 — приняты. OQ-04/14/26 — defaults до возражения. Вторая подпись P2 по ADR-002/контрактам открыта.
 Nothing here is a team decision. Each item states why it matters, who must decide, the deadline, and a recommended default `[P]` if the team has no strong opinion. Unanswered questions become Phase-level risks, not background noise.
 
 ---

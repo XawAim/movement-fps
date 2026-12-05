@@ -24,4 +24,18 @@
 | `MapMetadata` | карты (P2) | режимы (P2), спавны (P2) |
 | `MatchState` | режимы (P2) | UI (P1) |
 
-Пока ни один контракт не создан. Это первая задача Phase 0 после каркаса.
+## Статус v1
+
+Контракты v1 заморожены как v1: P1 проверил 2026-12-04; P2 review waived владельцем 2026-12-05.
+
+- [MovementSnapshot](movement-snapshot.md)
+- [FireRequest](fire-request.md)
+- [ShotResult](shot-result.md)
+- [DamageEvent](damage-event.md)
+- [WeaponDefinition](weapon-definition.md)
+- [MapMetadata](map-metadata.md)
+- [MatchState](match-state.md)
+
+Код формы и валидаторы: `src/shared/Contracts.luau`.
+Транспорт: `src/shared/RemoteSchema.luau`, `src/shared/Remotes.luau`.
+

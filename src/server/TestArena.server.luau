@@ -1,0 +1,158 @@
+--!strict
+-- Тестовый полигон для движения. Только для разработки (Config.Environment = "dev").
+-- Всё собрано кодом, чтобы не тащить модели. Удаляется одним скриптом.
+--
+-- Разметка (игрок спавнится около 0,0,0 и смотрит в -Z):
+--   x = 0    прямая с метками дистанции, дальше прыжковая трасса
+--   x = 30   полоса слайда, дальше вышка для дайва
+--   x = -30  полоса стрейфа и два склона
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+
+if Config.Environment ~= "dev" then
+	return
+end
+
+local FLOOR = Color3.fromRGB(38, 40, 46)
+local MARK = Color3.fromRGB(236, 236, 241)
+local ACCENT = Color3.fromRGB(214, 84, 38)
+local PLATFORM = Color3.fromRGB(54, 57, 64)
+local RAIL = Color3.fromRGB(90, 94, 102)
+
+local folder = Instance.new("Folder")
+folder.Name = "MovementGym"
+folder.Parent = Workspace
+
+local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?): Part
+	local instance = Instance.new("Part")
+	instance.Name = name
+	instance.Size = size
+	instance.CFrame = cframe
+	instance.Color = color
+	instance.Material = material or Enum.Material.SmoothPlastic
+	instance.Anchored = true
+	instance.CanCollide = true
+	instance.TopSurface = Enum.SurfaceType.Smooth
+	instance.BottomSurface = Enum.SurfaceType.Smooth
+	instance.Parent = folder
+
+	return instance
+end
+
+local function sign(text: string, position: Vector3)
+	local anchor = part("Sign", Vector3.new(0.2, 0.2, 0.2), CFrame.new(position), MARK)
+	anchor.Transparency = 1
+	anchor.CanCollide = false
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromScale(12, 4)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = anchor
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.Text = text
+	label.TextColor3 = MARK
+	label.TextStrokeTransparency = 0.35
+	label.TextScaled = true
+	label.Parent = billboard
+end
+
+-- Рампа между двумя точками по Z и Y.
+local function ramp(x: number, zStart: number, zEnd: number, yStart: number, yEnd: number, width: number)
+	local dz = zEnd - zStart
+	local dy = yEnd - yStart
+	local length = math.sqrt(dz * dz + dy * dy)
+	local center = Vector3.new(x, (yStart + yEnd) * 0.5, (zStart + zEnd) * 0.5)
+
+	local angle = math.atan2(dy, math.abs(dz))
+	if zEnd > zStart then
+		angle = -angle
+	end
+
+	part(
+		"Ramp",
+		Vector3.new(width, 0.6, length),
+		CFrame.new(center) * CFrame.Angles(angle, 0, 0),
+		PLATFORM,
+		Enum.Material.Slate
+	)
+end
+
+-- Пол.
+part("Floor", Vector3.new(90, 0.4, 230), CFrame.new(0, 0.4, -95), FLOOR, Enum.Material.Concrete)
+
+-- Стартовая площадка. В dev отключаем стандартные спавны, иначе игрок
+-- может появиться в другом месте карты и не увидеть полигон.
+for _, descendant in Workspace:GetDescendants() do
+	if descendant:IsA("SpawnLocation") then
+		descendant.Enabled = false
+	end
+end
+
+local spawn = Instance.new("SpawnLocation")
+spawn.Name = "StartSpawn"
+spawn.Size = Vector3.new(12, 0.2, 12)
+spawn.CFrame = CFrame.lookAt(Vector3.new(0, 0.8, 4), Vector3.new(0, 0.8, 3))
+spawn.Anchored = true
+spawn.CanCollide = false
+spawn.Transparency = 1
+spawn.Neutral = true
+spawn.Enabled = true
+spawn.Parent = folder
+
+part("StartPad", Vector3.new(12, 0.1, 12), CFrame.new(0, 0.66, 4), ACCENT, Enum.Material.SmoothPlastic)
+sign("MOVEMENT GYM", Vector3.new(0, 5, -2))
+sign("START", Vector3.new(0, 4, 4))
+
+-- Прямая: метка каждые 10 студов, подпись каждые 50.
+for i = 1, 20 do
+	local z = -10 * i
+	local color = if i % 5 == 0 then ACCENT else MARK
+	part("Marker", Vector3.new(14, 0.06, 0.4), CFrame.new(0, 0.64, z), color)
+
+	if i % 5 == 0 then
+		sign(tostring(i * 10), Vector3.new(11, 3, z))
+	end
+end
+
+-- Полоса слайда: борта и метки.
+for _, x in { 23.5, 36.5 } do
+	part("Rail", Vector3.new(0.4, 1.4, 70), CFrame.new(x, 1.1, -40), RAIL)
+end
+for i = 1, 6 do
+	part("SlideMarker", Vector3.new(10, 0.06, 0.4), CFrame.new(30, 0.64, -10 * i), MARK)
+end
+sign("SLIDE", Vector3.new(30, 3, -5))
+
+-- Полоса стрейфа.
+for i = 1, 6 do
+	part("StrafeMarker", Vector3.new(14, 0.06, 0.4), CFrame.new(-30, 0.64, -10 * i), MARK)
+end
+sign("STRAFE", Vector3.new(-30, 3, -5))
+
+-- Прыжковая трасса: разгон, рамп, четыре платформы с разрывами 6 / 8 / 10.
+ramp(0, -92, -108, 0.6, 6.6, 14)
+part("Jump1", Vector3.new(14, 1, 10), CFrame.new(0, 6, -115), PLATFORM)
+part("Jump2", Vector3.new(12, 1, 10), CFrame.new(0, 6, -131), PLATFORM)
+part("Jump3", Vector3.new(10, 1, 10), CFrame.new(0, 7, -149), PLATFORM)
+part("Jump4", Vector3.new(10, 1, 10), CFrame.new(0, 7, -169), PLATFORM)
+sign("JUMP", Vector3.new(11, 9, -115))
+sign("SLIDE JUMP", Vector3.new(11, 10, -169))
+
+-- Вышка для дайва.
+ramp(30, -110, -126, 0.6, 8.6, 8)
+part("DivePlatform", Vector3.new(16, 1, 20), CFrame.new(30, 8, -136), PLATFORM)
+sign("DIVE", Vector3.new(30, 12, -136))
+
+-- Склоны 15 и 35 градусов.
+ramp(-30, -100, -115, 0.6, 4.6, 8)
+sign("15 deg", Vector3.new(-30, 5.5, -100))
+ramp(-30, -140, -149, 0.6, 6.6, 8)
+sign("35 deg", Vector3.new(-30, 8, -140))

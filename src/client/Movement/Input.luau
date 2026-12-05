@@ -1,28 +1,65 @@
 --!strict
--- Ввод. Пока минимальный: WASD, Shift, Space, Ctrl/C.
--- Позже заменяется на карту действий с переназначением клавиш.
+-- Ввод. Пока минимальный набор без переназначения клавиш.
+-- WASD, Shift — спринт, двойной Shift — тактический спринт,
+-- Ctrl/C — присед и слайд, Space — прыжок, Z — дайв,
+-- V — вид от первого/третьего лица, F2 — отладочная панель.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Movement = Shared:WaitForChild("Movement")
+local Tuning = require(Movement:WaitForChild("Tuning"))
+
 local Input = {}
+
+local DOUBLE_TAP_TIME = Tuning.TacSprintDoubleTapTime
 
 local jumpPressed = false
 local slidePressed = false
+local divePressed = false
+local tacSprintPressed = false
+local viewTogglePressed = false
+local hudTogglePressed = false
+local lastSprintPress = -math.huge
 
-UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-	if processed then
+-- В чате и текстовых полях клавиши не должны двигать персонажа.
+local function isTyping(): boolean
+	return UserInputService:GetFocusedTextBox() ~= nil
+end
+
+UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boolean)
+	if isTyping() then
 		return
 	end
 
-	if input.KeyCode == Enum.KeyCode.Space then
+	local key = input.KeyCode
+
+	if key == Enum.KeyCode.Space then
 		jumpPressed = true
-	elseif input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
+	elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.C then
 		slidePressed = true
+	elseif key == Enum.KeyCode.Z then
+		divePressed = true
+	elseif key == Enum.KeyCode.LeftShift then
+		local now = os.clock()
+		if now - lastSprintPress <= DOUBLE_TAP_TIME then
+			tacSprintPressed = true
+		end
+		lastSprintPress = now
+	elseif key == Enum.KeyCode.V then
+		viewTogglePressed = true
+	elseif key == Enum.KeyCode.F2 then
+		hudTogglePressed = true
 	end
 end)
 
 function Input.getDirection(): Vector3
+	if isTyping() then
+		return Vector3.zero
+	end
+
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return Vector3.zero
@@ -68,11 +105,24 @@ function Input.getDirection(): Vector3
 end
 
 function Input.isSprinting(): boolean
+	if isTyping() then
+		return false
+	end
+
 	return UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
 end
 
--- Возвращает true один раз на каждое нажатие прыжка.
--- Буфер нажатия живёт в моторе, а не здесь.
+function Input.isCrouching(): boolean
+	if isTyping() then
+		return false
+	end
+
+	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.C)
+end
+
+-- Дальше — разовые события: возвращают true один раз на нажатие.
+-- Буферы (прыжок, слайд) живут в моторе.
+
 function Input.consumeJumpPress(): boolean
 	if jumpPressed then
 		jumpPressed = false
@@ -82,10 +132,45 @@ function Input.consumeJumpPress(): boolean
 	return false
 end
 
--- Возвращает true один раз на каждое нажатие слайда.
 function Input.consumeSlidePress(): boolean
 	if slidePressed then
 		slidePressed = false
+		return true
+	end
+
+	return false
+end
+
+function Input.consumeDivePress(): boolean
+	if divePressed then
+		divePressed = false
+		return true
+	end
+
+	return false
+end
+
+function Input.consumeTacSprint(): boolean
+	if tacSprintPressed then
+		tacSprintPressed = false
+		return true
+	end
+
+	return false
+end
+
+function Input.consumeViewToggle(): boolean
+	if viewTogglePressed then
+		viewTogglePressed = false
+		return true
+	end
+
+	return false
+end
+
+function Input.consumeHudToggle(): boolean
+	if hudTogglePressed then
+		hudTogglePressed = false
 		return true
 	end
 
