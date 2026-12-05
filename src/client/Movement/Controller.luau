@@ -33,6 +33,7 @@ local facingYaw = 0
 local thirdPerson = Tuning.DefaultThirdPerson
 local wasGrounded = true
 local hudTimer = 0
+local jumpGrace = 0
 
 local function yawOf(cframe: CFrame): number
 	local look = cframe.LookVector
@@ -166,14 +167,19 @@ local function step(dt: number)
 	local vertical = currentBody:getVerticalVelocity()
 	local speed = horizontalSpeed(state.velocity)
 
-	-- Гасим отскок на приземлении и положительный bounce на земле.
-	-- Не трогаем кадр прыжка/дайва и окно сразу после него.
+	-- Гасим любой вертикальный bounce на земле. После прыжка/дайва даём
+	-- короткое окно, чтобы не занулить сам импульс.
+	if result.verticalImpulse > 0 then
+		jumpGrace = 0.15
+	end
+	jumpGrace = math.max(jumpGrace - dt, 0)
+
 	local canSnap = grounded
 		and result.verticalImpulse <= 0
-		and state.jumpCooldown <= 0
+		and jumpGrace <= 0
 		and not state.diving
 		and not state.sliding
-	if canSnap and (not wasGrounded or vertical > 0.5) then
+	if canSnap and (not wasGrounded or math.abs(vertical) > 0.1) then
 		currentBody:setVerticalVelocity(0)
 	end
 	if grounded and not wasGrounded and vertical < -20 then

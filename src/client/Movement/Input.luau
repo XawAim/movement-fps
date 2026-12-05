@@ -1,6 +1,6 @@
 --!strict
 -- Ввод. Пока минимальный набор без переназначения клавиш.
--- WASD, Shift — спринт, двойной Shift — тактический спринт,
+-- WASD, Shift — залипающий спринт, повторный Shift — тактический спринт,
 -- Ctrl/C — присед и слайд, Space — прыжок, Z — дайв,
 -- V — вид от первого/третьего лица, F2 — отладочная панель.
 
@@ -22,11 +22,29 @@ local divePressed = false
 local tacSprintPressed = false
 local viewTogglePressed = false
 local hudTogglePressed = false
-local lastSprintPress = 0
+local sprintLatched = false
+local sprintLastMove = 0
 
 -- В чате и текстовых полях клавиши не должны двигать персонажа.
 local function isTyping(): boolean
 	return UserInputService:GetFocusedTextBox() ~= nil
+end
+
+local function hasMoveInput(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.W)
+		or UserInputService:IsKeyDown(Enum.KeyCode.A)
+		or UserInputService:IsKeyDown(Enum.KeyCode.S)
+		or UserInputService:IsKeyDown(Enum.KeyCode.D)
+end
+
+local function horizontalSpeed(): number
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local velocity = root.AssemblyLinearVelocity
+		return Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+	end
+	return 0
 end
 
 UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boolean)
@@ -43,23 +61,13 @@ UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boo
 	elseif key == Enum.KeyCode.Z then
 		divePressed = true
 	elseif key == Enum.KeyCode.LeftShift then
-		local speed = 0
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") then
-			local velocity = root.AssemblyLinearVelocity
-			speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-		end
-
-		-- Второе нажатие Shift уже во время движения = тактический спринт.
-		-- Остановился/просел по скорости — следующее нажатие снова первое.
-		if speed < Tuning.WalkSpeed - 1 then
-			lastSprintPress = 0
-		end
-		if lastSprintPress > 0 and speed >= Tuning.WalkSpeed - 1 then
+		if not sprintLatched then
+			sprintLatched = true
+			sprintLastMove = os.clock()
+		elseif hasMoveInput() or horizontalSpeed() >= Tuning.WalkSpeed - 1 then
 			tacSprintPressed = true
 		end
-		lastSprintPress = os.clock()
+		sprintLastMove = os.clock()
 	elseif key == Enum.KeyCode.V then
 		viewTogglePressed = true
 	elseif key == Enum.KeyCode.F2 then
@@ -121,7 +129,20 @@ function Input.isSprinting(): boolean
 		return false
 	end
 
-	return UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+	if not sprintLatched then
+		return false
+	end
+
+	if not hasMoveInput() then
+		if horizontalSpeed() < 1 and os.clock() - sprintLastMove > 0.25 then
+			sprintLatched = false
+			return false
+		end
+	else
+		sprintLastMove = os.clock()
+	end
+
+	return true
 end
 
 function Input.isCrouching(): boolean
