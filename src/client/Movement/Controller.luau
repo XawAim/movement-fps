@@ -166,7 +166,11 @@ local function step(dt: number)
 	local vertical = currentBody:getVerticalVelocity()
 	local speed = horizontalSpeed(state.velocity)
 
-	-- Кик камеры при жёстком приземлении.
+	-- Приземление: гасим вертикальный отскок физики. Если в этот же кадр
+	-- сработал прыжок (verticalImpulse > 0), его не трогаем.
+	if grounded and not wasGrounded and result.verticalImpulse <= 0 then
+		currentBody:setVerticalVelocity(0)
+	end
 	if grounded and not wasGrounded and vertical < -20 then
 		CameraFx.impulse(math.clamp(-vertical * Tuning.LandingKickScale, 0, Tuning.LandingKickMax))
 	end

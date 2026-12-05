@@ -20,8 +20,8 @@ local Tuning = {
 	JumpVelocity = 34,
 	JumpBufferTime = 0.15,
 	CoyoteTime = 0.12,
-	-- Пауза между прыжками: не даёт превращать игру в баннихоп.
-	JumpCooldown = 0.8,
+	-- Короткая пауза; анти-бхоп держится на свежем нажатии Space, а не на длинном КД.
+	JumpCooldown = 0.25,
 	MaxStepDt = 1 / 20,
 	GroundRayLength = 3.5,
 
