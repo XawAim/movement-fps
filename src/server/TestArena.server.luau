@@ -137,14 +137,14 @@ for i = 1, 6 do
 end
 sign("STRAFE", Vector3.new(-30, 3, -5))
 
--- Прыжковая трасса: разгон, рамп, четыре платформы с разрывами 6 / 8 / 10.
+-- Прыжковая трасса: разгон, рамп, четыре платформы с разрывами 5 / 6.5 / 8.
 ramp(0, -92, -108, 0.6, 6.6, 14)
 part("Jump1", Vector3.new(14, 1, 10), CFrame.new(0, 6, -115), PLATFORM)
-part("Jump2", Vector3.new(12, 1, 10), CFrame.new(0, 6, -131), PLATFORM)
-part("Jump3", Vector3.new(10, 1, 10), CFrame.new(0, 7, -149), PLATFORM)
-part("Jump4", Vector3.new(10, 1, 10), CFrame.new(0, 7, -169), PLATFORM)
+part("Jump2", Vector3.new(12, 1, 10), CFrame.new(0, 6, -130), PLATFORM)
+part("Jump3", Vector3.new(10, 1, 10), CFrame.new(0, 7, -141.5), PLATFORM)
+part("Jump4", Vector3.new(10, 1, 10), CFrame.new(0, 7, -154.5), PLATFORM)
 sign("JUMP", Vector3.new(11, 9, -115))
-sign("SLIDE JUMP", Vector3.new(11, 10, -169))
+sign("SLIDE JUMP", Vector3.new(11, 10, -154.5))
 
 -- Вышка для дайва.
 ramp(30, -110, -126, 0.6, 8.6, 8)

@@ -4,15 +4,15 @@
 
 local Tuning = {
 	-- Скорости, студы/сек
-	WalkSpeed = 16,
-	SprintSpeed = 23,
-	TacSprintSpeed = 28,
-	CrouchSpeed = 6,
+	WalkSpeed = 13,
+	SprintSpeed = 18,
+	TacSprintSpeed = 22,
+	CrouchSpeed = 5,
 
 	-- Отклик, студы/сек^2
-	GroundAccel = 150,
-	GroundFriction = 120,
-	AirAccel = 45,
+	GroundAccel = 120,
+	GroundFriction = 100,
+	AirAccel = 38,
 	-- Как быстро гасим скорость выше лимита (после слайда, прыжка со слайда)
 	OverSpeedFriction = 30,
 
@@ -26,6 +26,8 @@ local Tuning = {
 	-- сохраняется; длина падает из-за меньшего airtime.
 	JumpFalloff = 0.95,
 	MinJumpVelocityScale = 0.75,
+	JumpHorizontalFalloff = 0.95,
+	MinJumpHorizontalScale = 0.75,
 	JumpChainResetTime = 1.2,
 	-- Слайд-прыжок: совсем небольшой занос, чуть выше обычного спринта.
 	SlideJumpSpeedBonus = 1.5,
@@ -35,21 +37,21 @@ local Tuning = {
 	-- Тактический спринт: BO6-подобно, 4 секунды, только вперёд.
 	TacSprintDuration = 4,
 	TacSprintCooldown = 0.5,
-	TacSprintCancelSpeed = 18,
+	TacSprintCancelSpeed = 14,
 
 	-- Слайд
-	SlideSpeed = 31,
+	SlideSpeed = 25,
 	SlideDuration = 0.55,
 	SlideFriction = 14,
 	SlideSteerAccel = 12,
-	SlideMinSpeed = 18,
-	SlideEndSpeed = 14,
+	SlideMinSpeed = 15,
+	SlideEndSpeed = 11,
 	SlideCooldown = 0.25,
 
 	-- Дайв и лежание
-	DiveSpeed = 27,
+	DiveSpeed = 22,
 	DiveUpVelocity = 9,
-	DiveMinSpeed = 18,
+	DiveMinSpeed = 15,
 	DiveMinAirTime = 0.12,
 	ProneTime = 0.55,
 	ProneFriction = 90,

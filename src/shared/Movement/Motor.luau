@@ -22,6 +22,7 @@ export type State = {
 	tacSprintCooldown: number,
 	jumpChain: number,
 	jumpChainReset: number,
+	airSpeedCap: number,
 }
 
 export type Input = {
@@ -65,6 +66,7 @@ function Motor.newState(): State
 		tacSprintCooldown = 0,
 		jumpChain = 0,
 		jumpChainReset = 0,
+		airSpeedCap = 0,
 	}
 end
 
@@ -117,10 +119,12 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	local tacSprintTime = state.tacSprintTime
 	local jumpChain = state.jumpChain
 	local jumpChainReset = state.jumpChainReset
+	local airSpeedCap = state.airSpeedCap
 	local speed = flat.Magnitude
 
 	if grounded then
 		jumpChainReset += clampedDt
+		airSpeedCap = 0
 		if jumpChainReset >= Tuning.JumpChainResetTime then
 			jumpChain = 0
 		end
@@ -289,7 +293,8 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 					cruise = Tuning.WalkSpeed
 				end
 
-				local targetSpeed = math.max(cruise, flat.Magnitude)
+				local cap = if airSpeedCap > 0 then airSpeedCap else math.huge
+				local targetSpeed = math.min(cap, math.max(cruise, flat.Magnitude))
 				flat = moveTowards(flat, direction * targetSpeed, Tuning.AirAccel * clampedDt)
 			end
 		end
@@ -313,6 +318,7 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 			tacSprintCooldown = tacSprintCooldown,
 			jumpChain = jumpChain,
 			jumpChainReset = jumpChainReset,
+			airSpeedCap = airSpeedCap,
 		},
 		jump = jump,
 		verticalImpulse = verticalImpulse,
