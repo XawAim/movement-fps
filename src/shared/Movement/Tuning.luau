@@ -21,7 +21,14 @@ local Tuning = {
 	JumpBufferTime = 0.15,
 	CoyoteTime = 0.12,
 	-- Короткая пауза; анти-бхоп держится на свежем нажатии Space, а не на длинном КД.
-	JumpCooldown = 0.25,
+	JumpCooldown = 0.5,
+	-- Серия прыжков: каждый следующий ниже и короче, пока не станет
+	-- почти прыжком на месте. Сбрасывается после паузы на земле.
+	JumpFalloff = 0.8,
+	JumpHorizontalFalloff = 0.75,
+	MinJumpVelocityScale = 0.3,
+	MinJumpHorizontalScale = 0.12,
+	JumpChainResetTime = 1.2,
 	MaxStepDt = 1 / 20,
 	GroundRayLength = 3.5,
 

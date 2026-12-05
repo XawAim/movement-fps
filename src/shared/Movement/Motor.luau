@@ -20,6 +20,9 @@ export type State = {
 	crouching: boolean,
 	tacSprintTime: number,
 	tacSprintCooldown: number,
+	jumpChain: number,
+	jumpChainReset: number,
+	airSpeedCap: number,
 }
 
 export type Input = {
@@ -60,6 +63,9 @@ function Motor.newState(): State
 		crouching = false,
 		tacSprintTime = 0,
 		tacSprintCooldown = 0,
+		jumpChain = 0,
+		jumpChainReset = 0,
+		airSpeedCap = 0,
 	}
 end
 
@@ -110,7 +116,18 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	local diveTime = state.diveTime
 	local tacSprintCooldown = math.max(state.tacSprintCooldown - clampedDt, 0)
 	local tacSprintTime = state.tacSprintTime
+	local jumpChain = state.jumpChain
+	local jumpChainReset = state.jumpChainReset
+	local airSpeedCap = state.airSpeedCap
 	local speed = flat.Magnitude
+
+	if grounded then
+		jumpChainReset += clampedDt
+		airSpeedCap = 0
+		if jumpChainReset >= Tuning.JumpChainResetTime then
+			jumpChain = 0
+		end
+	end
 
 	if input.jump then
 		jumpBuffer = Tuning.JumpBufferTime
@@ -212,11 +229,31 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 		jumpBuffer = 0
 		jumpCooldown = Tuning.JumpCooldown
 		coyote = 0
-		verticalImpulse = Tuning.JumpVelocity
+		jumpChain += 1
+		jumpChainReset = 0
 
+		local velocityScale = math.max(Tuning.MinJumpVelocityScale, Tuning.JumpFalloff ^ math.max(0, jumpChain - 1))
+		local horizontalScale =
+			math.max(Tuning.MinJumpHorizontalScale, Tuning.JumpHorizontalFalloff ^ math.max(0, jumpChain - 1))
+		verticalImpulse = Tuning.JumpVelocity * velocityScale
+
+		local wasSlideJump = sliding
 		if sliding then
 			sliding = false
+			slideTime = 0
 			slideCooldown = Tuning.SlideCooldown
+		end
+
+		-- Слайд-прыжок не тащит инерцию слайда: режем скорость до спринта.
+		-- Серийные прыжки — короче, вплоть до почти прыжка на месте.
+		if wasSlideJump or jumpChain > 1 then
+			local maxHorizontal = Tuning.SprintSpeed * horizontalScale
+			if flat.Magnitude > maxHorizontal and flat.Magnitude > 1e-3 then
+				flat = flat.Unit * maxHorizontal
+			end
+			airSpeedCap = maxHorizontal
+		else
+			airSpeedCap = 0
 		end
 	end
 
@@ -255,7 +292,8 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 					cruise = Tuning.WalkSpeed
 				end
 
-				local targetSpeed = math.max(cruise, flat.Magnitude)
+				local cap = if airSpeedCap > 0 then airSpeedCap else math.huge
+				local targetSpeed = math.min(cap, math.max(cruise, flat.Magnitude))
 				flat = moveTowards(flat, direction * targetSpeed, Tuning.AirAccel * clampedDt)
 			end
 		end
@@ -277,6 +315,9 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 			crouching = crouching,
 			tacSprintTime = tacSprintTime,
 			tacSprintCooldown = tacSprintCooldown,
+			jumpChain = jumpChain,
+			jumpChainReset = jumpChainReset,
+			airSpeedCap = airSpeedCap,
 		},
 		jump = jump,
 		verticalImpulse = verticalImpulse,

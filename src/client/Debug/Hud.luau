@@ -48,7 +48,8 @@ function Hud.start(): Handle
 	local stats = makeLabel(panel, UDim2.fromOffset(12, 8), UDim2.new(1, -24, 0, 26), 16)
 	local hint = makeLabel(panel, UDim2.fromOffset(12, 38), UDim2.new(1, -24, 0, 30), 13)
 	hint.TextColor3 = Color3.fromRGB(160, 163, 172)
-	hint.Text = "WASD / Shift sprint / 2xShift tac / C slide · crouch / Z dive / Space jump\nV dev camera / F2 panel"
+	hint.Text =
+		"WASD / Shift sprint / Shift again tac / C slide · crouch / Z dive / Space jump\nV dev camera / F2 panel"
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
