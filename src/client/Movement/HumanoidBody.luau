@@ -1,5 +1,10 @@
 --!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Movement = Shared:WaitForChild("Movement")
+local Tuning = require(Movement:WaitForChild("Tuning"))
 
 -- Прослойка между мотором и телом.
 -- Мотор не знает про Humanoid. Всё, что ему нужно, умеет этот модуль.
@@ -34,6 +39,21 @@ function HumanoidBody.new(character: Model): Body
 	self.humanoid.AutoRotate = false
 	self.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 
+	-- Горизонтальный LinearVelocity: держит заданную скорость и гасит
+	-- сползание по склону. MaxForce по Y = 0, чтобы не ломать прыжок/гравитацию.
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "MovementAttachment"
+	attachment.Parent = self.root
+
+	local horizontalVelocity = Instance.new("LinearVelocity")
+	horizontalVelocity.Name = "MovementVelocity"
+	horizontalVelocity.Attachment0 = attachment
+	horizontalVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	horizontalVelocity.MaxForce = Vector3.new(Tuning.GroundVelocityForce, 0, Tuning.GroundVelocityForce)
+	horizontalVelocity.Velocity = Vector3.zero
+	horizontalVelocity.Parent = self.root
+	self.horizontalVelocity = horizontalVelocity
+
 	self.rayParams = RaycastParams.new()
 	self.rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	self.rayParams.FilterDescendantsInstances = { character }
@@ -66,10 +86,8 @@ function HumanoidBody:isGrounded(): boolean
 end
 
 function HumanoidBody:applyHorizontal(velocity: Vector3)
-	local current = self.root.AssemblyLinearVelocity
-
-	-- Вертикаль не трогаем: гравитация и прыжок остаются физике.
-	self.root.AssemblyLinearVelocity = Vector3.new(velocity.X, current.Y, velocity.Z)
+	-- Вертикаль не трогаем: ей управляют гравитация и прыжок.
+	self.horizontalVelocity.Velocity = Vector3.new(velocity.X, 0, velocity.Z)
 end
 
 function HumanoidBody:setVerticalVelocity(velocity: number)

@@ -9,6 +9,10 @@ local Tuning = {
 	TacSprintSpeed = 22,
 	CrouchSpeed = 5,
 
+	-- Горизонтальная сила, которая держит скорость на склонах и не даёт
+	-- гравитации утаскивать персонажа вниз. Вертикаль остаётся физике.
+	GroundVelocityForce = 100000,
+
 	-- Отклик, студы/сек^2
 	GroundAccel = 120,
 	GroundFriction = 100,
