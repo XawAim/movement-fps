@@ -137,9 +137,20 @@ local function step(dt: number)
 	local direction = Input.getDirection()
 	local grounded = currentBody:isGrounded()
 
+	local sprintForward = false
+	local currentCamera = Workspace.CurrentCamera
+	if currentCamera and direction.Magnitude > 0.01 then
+		local look = currentCamera.CFrame.LookVector
+		local flatLook = Vector3.new(look.X, 0, look.Z)
+		if flatLook.Magnitude > 1e-3 then
+			sprintForward = direction:Dot(flatLook.Unit) > 0.7
+		end
+	end
+
 	local input: Motor.Input = {
 		direction = direction,
 		sprint = Input.isSprinting(),
+		sprintForward = sprintForward,
 		tacSprint = Input.consumeTacSprint(),
 		crouch = Input.isCrouching(),
 		slide = Input.consumeSlidePress(),

@@ -1,6 +1,6 @@
 --!strict
 -- Ввод. Пока минимальный набор без переназначения клавиш.
--- WASD, Shift — залипающий спринт, повторный Shift — тактический спринт,
+-- WASD, Shift — спринт (удержание), повторный Shift — тактический спринт,
 -- Ctrl/C — присед и слайд, Space — прыжок, Z — дайв,
 -- V — вид от первого/третьего лица, F2 — отладочная панель.
 
@@ -22,19 +22,12 @@ local divePressed = false
 local tacSprintPressed = false
 local viewTogglePressed = false
 local hudTogglePressed = false
-local sprintLatched = false
-local sprintLastMove = 0
+local sprintHeld = false
+local lastSprintRelease = -math.huge
 
 -- В чате и текстовых полях клавиши не должны двигать персонажа.
 local function isTyping(): boolean
 	return UserInputService:GetFocusedTextBox() ~= nil
-end
-
-local function hasMoveInput(): boolean
-	return UserInputService:IsKeyDown(Enum.KeyCode.W)
-		or UserInputService:IsKeyDown(Enum.KeyCode.A)
-		or UserInputService:IsKeyDown(Enum.KeyCode.S)
-		or UserInputService:IsKeyDown(Enum.KeyCode.D)
 end
 
 local function horizontalSpeed(): number
@@ -46,6 +39,13 @@ local function horizontalSpeed(): number
 	end
 	return 0
 end
+
+UserInputService.InputEnded:Connect(function(input: InputObject)
+	if input.KeyCode == Enum.KeyCode.LeftShift then
+		sprintHeld = false
+		lastSprintRelease = os.clock()
+	end
+end)
 
 UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boolean)
 	if isTyping() then
@@ -61,13 +61,12 @@ UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boo
 	elseif key == Enum.KeyCode.Z then
 		divePressed = true
 	elseif key == Enum.KeyCode.LeftShift then
-		if not sprintLatched then
-			sprintLatched = true
-			sprintLastMove = os.clock()
-		elseif hasMoveInput() or horizontalSpeed() >= Tuning.WalkSpeed - 1 then
+		local now = os.clock()
+		local speed = horizontalSpeed()
+		if now - lastSprintRelease <= 0.35 or speed >= Tuning.SprintSpeed * 0.8 then
 			tacSprintPressed = true
 		end
-		sprintLastMove = os.clock()
+		sprintHeld = true
 	elseif key == Enum.KeyCode.V then
 		viewTogglePressed = true
 	elseif key == Enum.KeyCode.F2 then
@@ -129,20 +128,7 @@ function Input.isSprinting(): boolean
 		return false
 	end
 
-	if not sprintLatched then
-		return false
-	end
-
-	if not hasMoveInput() then
-		if horizontalSpeed() < 1 and os.clock() - sprintLastMove > 0.25 then
-			sprintLatched = false
-			return false
-		end
-	else
-		sprintLastMove = os.clock()
-	end
-
-	return true
+	return sprintHeld
 end
 
 function Input.isCrouching(): boolean

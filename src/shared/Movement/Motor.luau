@@ -22,12 +22,12 @@ export type State = {
 	tacSprintCooldown: number,
 	jumpChain: number,
 	jumpChainReset: number,
-	airSpeedCap: number,
 }
 
 export type Input = {
 	direction: Vector3, -- мировое направление, уже относительно камеры
 	sprint: boolean, -- удержание
+	sprintForward: boolean, -- движение вперёд (для такспринта)
 	tacSprint: boolean, -- запрос двойным Shift
 	crouch: boolean, -- удержание
 	slide: boolean, -- нажатие
@@ -65,7 +65,6 @@ function Motor.newState(): State
 		tacSprintCooldown = 0,
 		jumpChain = 0,
 		jumpChainReset = 0,
-		airSpeedCap = 0,
 	}
 end
 
@@ -118,12 +117,10 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	local tacSprintTime = state.tacSprintTime
 	local jumpChain = state.jumpChain
 	local jumpChainReset = state.jumpChainReset
-	local airSpeedCap = state.airSpeedCap
 	local speed = flat.Magnitude
 
 	if grounded then
 		jumpChainReset += clampedDt
-		airSpeedCap = 0
 		if jumpChainReset >= Tuning.JumpChainResetTime then
 			jumpChain = 0
 		end
@@ -133,15 +130,24 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 		jumpBuffer = Tuning.JumpBufferTime
 	end
 
-	-- Тактический спринт: второе нажатие Shift во время спринта.
-	-- Держится до остановки/просадки скорости/слайда/приседа, без таймера.
-	if input.tacSprint and input.sprint and grounded and tacSprintCooldown <= 0 and tacSprintTime <= 0 then
-		tacSprintTime = 1
+	-- Тактический спринт BO6: 4 секунды, только вперёд.
+	if
+		input.tacSprint
+		and input.sprint
+		and input.sprintForward
+		and grounded
+		and tacSprintCooldown <= 0
+		and tacSprintTime <= 0
+	then
+		tacSprintTime = Tuning.TacSprintDuration
 	end
 
 	if tacSprintTime > 0 then
+		tacSprintTime = math.max(tacSprintTime - clampedDt, 0)
 		if
-			not input.sprint
+			tacSprintTime <= 0
+			or not input.sprint
+			or not input.sprintForward
 			or speed < Tuning.TacSprintCancelSpeed
 			or input.crouch
 			or state.sliding
@@ -233,28 +239,14 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 		jumpChainReset = 0
 
 		local velocityScale = math.max(Tuning.MinJumpVelocityScale, Tuning.JumpFalloff ^ math.max(0, jumpChain - 1))
-		local horizontalScale =
-			math.max(Tuning.MinJumpHorizontalScale, Tuning.JumpHorizontalFalloff ^ math.max(0, jumpChain - 1))
 		verticalImpulse = Tuning.JumpVelocity * velocityScale
 
-		local wasSlideJump = sliding
 		if sliding then
 			sliding = false
 			slideTime = 0
 			slideCooldown = Tuning.SlideCooldown
 		end
-
-		-- Слайд-прыжок не тащит инерцию слайда: режем скорость до спринта.
-		-- Серийные прыжки — короче, вплоть до почти прыжка на месте.
-		if wasSlideJump or jumpChain > 1 then
-			local maxHorizontal = Tuning.SprintSpeed * horizontalScale
-			if flat.Magnitude > maxHorizontal and flat.Magnitude > 1e-3 then
-				flat = flat.Unit * maxHorizontal
-			end
-			airSpeedCap = maxHorizontal
-		else
-			airSpeedCap = 0
-		end
+		-- Слайд-прыжок сохраняет момент: как в BO6.
 	end
 
 	-- Управление скоростью по состоянию.
@@ -292,8 +284,7 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 					cruise = Tuning.WalkSpeed
 				end
 
-				local cap = if airSpeedCap > 0 then airSpeedCap else math.huge
-				local targetSpeed = math.min(cap, math.max(cruise, flat.Magnitude))
+				local targetSpeed = math.max(cruise, flat.Magnitude)
 				flat = moveTowards(flat, direction * targetSpeed, Tuning.AirAccel * clampedDt)
 			end
 		end
@@ -317,7 +308,6 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 			tacSprintCooldown = tacSprintCooldown,
 			jumpChain = jumpChain,
 			jumpChainReset = jumpChainReset,
-			airSpeedCap = airSpeedCap,
 		},
 		jump = jump,
 		verticalImpulse = verticalImpulse,

@@ -21,19 +21,17 @@ local Tuning = {
 	JumpBufferTime = 0.15,
 	CoyoteTime = 0.12,
 	-- Короткая пауза; анти-бхоп держится на свежем нажатии Space, а не на длинном КД.
-	JumpCooldown = 0.5,
-	-- Серия прыжков: каждый следующий ниже и короче, пока не станет
-	-- почти прыжком на месте. Сбрасывается после паузы на земле.
+	JumpCooldown = 0.3,
+	-- Серия прыжков: режем только высоту, как в BO6. Горизонталь
+	-- сохраняется; длина падает из-за меньшего airtime.
 	JumpFalloff = 0.8,
-	JumpHorizontalFalloff = 0.75,
 	MinJumpVelocityScale = 0.3,
-	MinJumpHorizontalScale = 0.12,
 	JumpChainResetTime = 1.2,
 	MaxStepDt = 1 / 20,
 	GroundRayLength = 3.5,
 
-	-- Тактический спринт: после спринта второе нажатие Shift включает его
-	-- и держит до остановки/просадки скорости, а не 2.5 секунды.
+	-- Тактический спринт: BO6-подобно, 4 секунды, только вперёд.
+	TacSprintDuration = 4,
 	TacSprintCooldown = 0.5,
 	TacSprintCancelSpeed = 18,
 
