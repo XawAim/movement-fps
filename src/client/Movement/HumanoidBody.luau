@@ -1,5 +1,10 @@
 --!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Movement = Shared:WaitForChild("Movement")
+local Tuning = require(Movement:WaitForChild("Tuning"))
 
 -- Прослойка между мотором и телом.
 -- Мотор не знает про Humanoid. Всё, что ему нужно, умеет этот модуль.
@@ -37,6 +42,36 @@ function HumanoidBody.new(character: Model): Body
 	self.groundNormal = Vector3.yAxis
 	self.grounded = false
 
+	-- На склоне в покое держим позицию, иначе гравитация каждый кадр
+	-- сдвигает персонажа вниз, пока контроллер снова не обнулит скорость.
+	local idleAttachment = Instance.new("Attachment")
+	idleAttachment.Name = "SlopeLockAttachment"
+	idleAttachment.Parent = self.root
+
+	local slopeLock = Instance.new("LinearVelocity")
+	slopeLock.Name = "SlopeLock"
+	slopeLock.Attachment0 = idleAttachment
+	slopeLock.RelativeTo = Enum.ActuatorRelativeTo.World
+	slopeLock.MaxForce = Vector3.new(100000, 0, 100000)
+	slopeLock.Velocity = Vector3.zero
+	slopeLock.Enabled = false
+	slopeLock.Parent = self.root
+	self.slopeLock = slopeLock
+
+	-- Пониженная гравитация в воздухе: прыжок длиннее, падение медленнее.
+	local gravityAttachment = Instance.new("Attachment")
+	gravityAttachment.Name = "AirGravityAttachment"
+	gravityAttachment.Parent = self.root
+
+	local airGravity = Instance.new("VectorForce")
+	airGravity.Name = "AirGravity"
+	airGravity.Attachment0 = gravityAttachment
+	airGravity.RelativeTo = Enum.ActuatorRelativeTo.World
+	airGravity.ApplyAtCenterOfMass = true
+	airGravity.Force = Vector3.zero
+	airGravity.Parent = self.root
+	self.airGravity = airGravity
+
 	self.rayParams = RaycastParams.new()
 	self.rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	self.rayParams.FilterDescendantsInstances = { character }
@@ -71,17 +106,31 @@ end
 
 function HumanoidBody:applyHorizontal(velocity: Vector3)
 	local desired = Vector3.new(velocity.X, 0, velocity.Z)
+	local onSlope = self.grounded and self.groundNormal.Y < 0.995
 
-	if self.grounded and self.groundNormal.Y < 0.995 then
-		-- На склоне направляем скорость по касательной к полу. Иначе
-		-- горизонтальный вектор втыкается в склон и даёт занос/дрожание.
-		local tangent = desired - self.groundNormal * desired:Dot(self.groundNormal)
-		self.root.AssemblyLinearVelocity = tangent
-		return
+	if onSlope and desired.Magnitude < 0.5 then
+		self.slopeLock.Velocity = Vector3.zero
+		self.slopeLock.Enabled = true
+		self.root.AssemblyLinearVelocity = Vector3.zero
+	else
+		self.slopeLock.Enabled = false
+
+		if onSlope then
+			-- На склоне направляем скорость по касательной к полу.
+			local tangent = desired - self.groundNormal * desired:Dot(self.groundNormal)
+			self.root.AssemblyLinearVelocity = tangent
+		else
+			local current = self.root.AssemblyLinearVelocity
+			self.root.AssemblyLinearVelocity = Vector3.new(desired.X, current.Y, desired.Z)
+		end
 	end
 
-	local current = self.root.AssemblyLinearVelocity
-	self.root.AssemblyLinearVelocity = Vector3.new(desired.X, current.Y, desired.Z)
+	if self.grounded then
+		self.airGravity.Force = Vector3.zero
+	else
+		local counter = Workspace.Gravity * (1 - Tuning.AirGravityScale)
+		self.airGravity.Force = Vector3.new(0, self.root.AssemblyMass * counter, 0)
+	end
 end
 
 function HumanoidBody:setVerticalVelocity(velocity: number)
