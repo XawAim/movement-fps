@@ -10,9 +10,9 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Assets = ReplicatedStorage:WaitForChild("Assets")
 local Movement = Shared:WaitForChild("Movement")
 local Tuning = require(Movement:WaitForChild("Tuning"))
+local TestGuns = require(Shared:WaitForChild("Weapons"):WaitForChild("TestGuns"))
 local HeldWeapon = require(script.Parent:WaitForChild("HeldWeapon"))
 local WeaponModel = require(script.Parent:WaitForChild("WeaponModel"))
 local WeaponViewConfig = require(script.Parent:WaitForChild("WeaponViewConfig"))
@@ -49,14 +49,9 @@ function Viewmodel.start(): Handle
 	local model = built.model
 	local currentScale = 1
 
-	local weaponNames: { string } = { "HoneyBadger" }
-	local gunsFolder = Assets:FindFirstChild("Guns")
-	if gunsFolder then
-		for _, child in gunsFolder:GetChildren() do
-			if child:IsA("Model") then
-				table.insert(weaponNames, child.Name)
-			end
-		end
+	local weaponNames: { string } = {}
+	for _, gun in TestGuns do
+		table.insert(weaponNames, gun.asset)
 	end
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.

@@ -3,8 +3,61 @@
 -- Модель: ReplicatedStorage.Assets.HoneyBadger.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Assets = ReplicatedStorage:WaitForChild("Assets")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local TestGuns = require(Shared:WaitForChild("Weapons"):WaitForChild("TestGuns"))
+
+local function findTemplate(assetName: string): Model?
+	local names = { assetName }
+	for _, gun in TestGuns do
+		if gun.asset == assetName or gun.id == assetName then
+			table.insert(names, gun.display)
+			for _, alias in gun.aliases do
+				table.insert(names, alias)
+			end
+		end
+	end
+	for _, name in names do
+		local found = Assets:FindFirstChild(name) or Workspace:FindFirstChild(name)
+		if found and found:IsA("Model") then
+			return found
+		end
+	end
+	return nil
+end
+
+local OPTIONAL_PARTS = {
+	"sight",
+	"scope",
+	"optic",
+	"muzzle",
+	"suppressor",
+	"brake",
+	"extended",
+	"xmag",
+	"drum",
+	"bipod",
+	"laser",
+	"underbarrel",
+	"grenade",
+	"bullet",
+}
+
+local function stripOptionalParts(model: Model)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local lower = string.lower(descendant.Name)
+			for _, pattern in OPTIONAL_PARTS do
+				if string.find(lower, pattern, 1, true) then
+					descendant:Destroy()
+					break
+				end
+			end
+		end
+	end
+end
 
 export type Built = {
 	model: Model,
@@ -29,12 +82,13 @@ local function preparePart(part: BasePart)
 end
 
 function HeldWeapon.build(assetName: string?): Built?
-	local template = Assets:FindFirstChild(assetName or "HoneyBadger")
-	if not template or not template:IsA("Model") then
+	local template = findTemplate(assetName or "HoneyBadger")
+	if not template then
 		return nil
 	end
 
 	local model = template:Clone() :: Model
+	stripOptionalParts(model)
 	model.Name = "HeldWeapon"
 	model.PrimaryPart = nil
 
