@@ -190,7 +190,7 @@ local function step(dt: number)
 		and jumpGrace <= 0
 		and not state.diving
 		and not state.sliding
-	if canSnap and (not wasGrounded or math.abs(vertical) > 0.1) then
+	if canSnap and (not wasGrounded or vertical > 0.5) then
 		currentBody:setVerticalVelocity(0)
 	end
 	if grounded and not wasGrounded and vertical < -20 then

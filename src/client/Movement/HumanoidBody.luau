@@ -34,21 +34,8 @@ function HumanoidBody.new(character: Model): Body
 	self.humanoid.AutoRotate = false
 	self.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 
-	-- Компенсация скатывающей силы на склонах: не блокирует движение,
-	-- а гасит только горизонтальную составляющую гравитации.
 	self.groundNormal = Vector3.yAxis
 	self.grounded = false
-
-	local slopeForce = Instance.new("VectorForce")
-	slopeForce.Name = "SlopeCompensation"
-	slopeForce.Attachment0 = Instance.new("Attachment")
-	slopeForce.Attachment0.Name = "SlopeAttachment"
-	slopeForce.Attachment0.Parent = self.root
-	slopeForce.RelativeTo = Enum.ActuatorRelativeTo.World
-	slopeForce.ApplyAtCenterOfMass = true
-	slopeForce.Force = Vector3.zero
-	slopeForce.Parent = self.root
-	self.slopeForce = slopeForce
 
 	self.rayParams = RaycastParams.new()
 	self.rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -82,23 +69,19 @@ function HumanoidBody:isGrounded(): boolean
 	return self.grounded
 end
 
-function HumanoidBody:applySlopeCompensation()
-	if not self.grounded or self.groundNormal.Y > 0.999 then
-		self.slopeForce.Force = Vector3.zero
+function HumanoidBody:applyHorizontal(velocity: Vector3)
+	local desired = Vector3.new(velocity.X, 0, velocity.Z)
+
+	if self.grounded and self.groundNormal.Y < 0.995 then
+		-- На склоне направляем скорость по касательной к полу. Иначе
+		-- горизонтальный вектор втыкается в склон и даёт занос/дрожание.
+		local tangent = desired - self.groundNormal * desired:Dot(self.groundNormal)
+		self.root.AssemblyLinearVelocity = tangent
 		return
 	end
 
-	local gravity = Vector3.new(0, -Workspace.Gravity, 0)
-	local slopeAcceleration = gravity - self.groundNormal * gravity:Dot(self.groundNormal)
-	self.slopeForce.Force = -slopeAcceleration * self.root.AssemblyMass
-end
-
-function HumanoidBody:applyHorizontal(velocity: Vector3)
 	local current = self.root.AssemblyLinearVelocity
-
-	-- Вертикаль не трогаем: гравитация и прыжок остаются физике.
-	self.root.AssemblyLinearVelocity = Vector3.new(velocity.X, current.Y, velocity.Z)
-	self:applySlopeCompensation()
+	self.root.AssemblyLinearVelocity = Vector3.new(desired.X, current.Y, desired.Z)
 end
 
 function HumanoidBody:setVerticalVelocity(velocity: number)
