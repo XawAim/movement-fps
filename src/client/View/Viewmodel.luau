@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Assets = ReplicatedStorage:WaitForChild("Assets")
 local Movement = Shared:WaitForChild("Movement")
 local Tuning = require(Movement:WaitForChild("Tuning"))
 local HeldWeapon = require(script.Parent:WaitForChild("HeldWeapon"))
@@ -47,6 +48,16 @@ function Viewmodel.start(): Handle
 	local built = HeldWeapon.build() or WeaponModel.buildSMG()
 	local model = built.model
 	local currentScale = 1
+
+	local weaponNames: { string } = { "HoneyBadger" }
+	local gunsFolder = Assets:FindFirstChild("Guns")
+	if gunsFolder then
+		for _, child in gunsFolder:GetChildren() do
+			if child:IsA("Model") then
+				table.insert(weaponNames, child.Name)
+			end
+		end
+	end
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
 	local tunerOk, tunerErr = pcall(GunTuner.start)
@@ -104,6 +115,34 @@ function Viewmodel.start(): Handle
 	CameraFx.setAiming(false)
 
 	local playerGui = player:WaitForChild("PlayerGui")
+	local weaponLabel = Instance.new("TextLabel")
+	weaponLabel.Name = "WeaponName"
+	weaponLabel.AnchorPoint = Vector2.new(0.5, 1)
+	weaponLabel.Position = UDim2.new(0.5, 0, 1, -76)
+	weaponLabel.Size = UDim2.fromOffset(320, 24)
+	weaponLabel.BackgroundTransparency = 1
+	weaponLabel.Font = Enum.Font.GothamMedium
+	weaponLabel.TextSize = 14
+	weaponLabel.TextColor3 = Color3.fromRGB(225, 230, 238)
+	weaponLabel.Text = "HONEY BADGER"
+	weaponLabel.Parent = playerGui
+
+	local function equipWeapon(assetName: string)
+		local nextBuilt = HeldWeapon.build(assetName)
+		if not nextBuilt then
+			return
+		end
+		built.model:Destroy()
+		built = nextBuilt
+		model = nextBuilt.model
+		currentScale = 1
+		weaponLabel.Text = string.upper(string.gsub(assetName, "_", " "))
+		local currentCamera = Workspace.CurrentCamera
+		if currentCamera then
+			model.Parent = currentCamera
+		end
+	end
+
 	local actionGui = Instance.new("ScreenGui")
 	actionGui.Name = "WeaponActions"
 	actionGui.ResetOnSpawn = false
@@ -160,7 +199,14 @@ function Viewmodel.start(): Handle
 		if UserInputService:GetFocusedTextBox() then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.R then
+		local number = if input.KeyCode.Value >= Enum.KeyCode.One.Value
+				and input.KeyCode.Value <= Enum.KeyCode.Nine.Value
+			then input.KeyCode.Value - Enum.KeyCode.One.Value + 1
+			elseif input.KeyCode == Enum.KeyCode.Zero then 10
+			else 0
+		if number > 0 and weaponNames[number] then
+			equipWeapon(weaponNames[number])
+		elseif input.KeyCode == Enum.KeyCode.R then
 			startAction("reload")
 		elseif input.KeyCode == Enum.KeyCode.F then
 			startAction("inspect")

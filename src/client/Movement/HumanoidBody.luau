@@ -42,22 +42,6 @@ function HumanoidBody.new(character: Model): Body
 	self.groundNormal = Vector3.yAxis
 	self.grounded = false
 
-	-- На склоне в покое держим позицию, иначе гравитация каждый кадр
-	-- сдвигает персонажа вниз, пока контроллер снова не обнулит скорость.
-	local idleAttachment = Instance.new("Attachment")
-	idleAttachment.Name = "SlopeLockAttachment"
-	idleAttachment.Parent = self.root
-
-	local slopeLock = Instance.new("LinearVelocity")
-	slopeLock.Name = "SlopeLock"
-	slopeLock.Attachment0 = idleAttachment
-	slopeLock.RelativeTo = Enum.ActuatorRelativeTo.World
-	slopeLock.MaxForce = Vector3.new(100000, 0, 100000)
-	slopeLock.Velocity = Vector3.zero
-	slopeLock.Enabled = false
-	slopeLock.Parent = self.root
-	self.slopeLock = slopeLock
-
 	-- Пониженная гравитация в воздухе: прыжок длиннее, падение медленнее.
 	local gravityAttachment = Instance.new("Attachment")
 	gravityAttachment.Name = "AirGravityAttachment"
@@ -108,21 +92,13 @@ function HumanoidBody:applyHorizontal(velocity: Vector3)
 	local desired = Vector3.new(velocity.X, 0, velocity.Z)
 	local onSlope = self.grounded and self.groundNormal.Y < 0.995
 
-	if onSlope and desired.Magnitude < 0.5 then
-		self.slopeLock.Velocity = Vector3.zero
-		self.slopeLock.Enabled = true
-		self.root.AssemblyLinearVelocity = Vector3.zero
+	if onSlope then
+		-- На склоне направляем скорость по касательной к полу.
+		local tangent = desired - self.groundNormal * desired:Dot(self.groundNormal)
+		self.root.AssemblyLinearVelocity = tangent
 	else
-		self.slopeLock.Enabled = false
-
-		if onSlope then
-			-- На склоне направляем скорость по касательной к полу.
-			local tangent = desired - self.groundNormal * desired:Dot(self.groundNormal)
-			self.root.AssemblyLinearVelocity = tangent
-		else
-			local current = self.root.AssemblyLinearVelocity
-			self.root.AssemblyLinearVelocity = Vector3.new(desired.X, current.Y, desired.Z)
-		end
+		local current = self.root.AssemblyLinearVelocity
+		self.root.AssemblyLinearVelocity = Vector3.new(desired.X, current.Y, desired.Z)
 	end
 
 	if self.grounded then

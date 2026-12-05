@@ -28,8 +28,8 @@ local function preparePart(part: BasePart)
 	part.BottomSurface = Enum.SurfaceType.Smooth
 end
 
-function HeldWeapon.build(): Built?
-	local template = Assets:FindFirstChild("HoneyBadger")
+function HeldWeapon.build(assetName: string?): Built?
+	local template = Assets:FindFirstChild(assetName or "HoneyBadger")
 	if not template or not template:IsA("Model") then
 		return nil
 	end
