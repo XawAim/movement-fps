@@ -166,9 +166,14 @@ local function step(dt: number)
 	local vertical = currentBody:getVerticalVelocity()
 	local speed = horizontalSpeed(state.velocity)
 
-	-- Приземление: гасим вертикальный отскок физики. Если в этот же кадр
-	-- сработал прыжок (verticalImpulse > 0), его не трогаем.
-	if grounded and not wasGrounded and result.verticalImpulse <= 0 then
+	-- Гасим отскок на приземлении и положительный bounce на земле.
+	-- Не трогаем кадр прыжка/дайва и окно сразу после него.
+	local canSnap = grounded
+		and result.verticalImpulse <= 0
+		and state.jumpCooldown <= 0
+		and not state.diving
+		and not state.sliding
+	if canSnap and (not wasGrounded or vertical > 0.5) then
 		currentBody:setVerticalVelocity(0)
 	end
 	if grounded and not wasGrounded and vertical < -20 then

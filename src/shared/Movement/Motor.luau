@@ -110,24 +110,27 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	local diveTime = state.diveTime
 	local tacSprintCooldown = math.max(state.tacSprintCooldown - clampedDt, 0)
 	local tacSprintTime = state.tacSprintTime
+	local speed = flat.Magnitude
 
 	if input.jump then
 		jumpBuffer = Tuning.JumpBufferTime
 	end
 
-	-- Тактический спринт: включается двойным Shift, живёт ограниченно, потом откат.
+	-- Тактический спринт: второе нажатие Shift во время спринта.
+	-- Держится до остановки/просадки скорости/слайда/приседа, без таймера.
 	if input.tacSprint and input.sprint and grounded and tacSprintCooldown <= 0 and tacSprintTime <= 0 then
-		tacSprintTime = Tuning.TacSprintDuration
+		tacSprintTime = 1
 	end
 
-	if not input.sprint then
-		if tacSprintTime > 0 then
-			tacSprintCooldown = Tuning.TacSprintCooldown
-		end
-		tacSprintTime = 0
-	elseif tacSprintTime > 0 then
-		tacSprintTime -= clampedDt
-		if tacSprintTime <= 0 then
+	if tacSprintTime > 0 then
+		if
+			not input.sprint
+			or speed < Tuning.TacSprintCancelSpeed
+			or input.crouch
+			or state.sliding
+			or state.diving
+			or state.proneTime > 0
+		then
 			tacSprintTime = 0
 			tacSprintCooldown = Tuning.TacSprintCooldown
 		end
@@ -140,8 +143,6 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	local crouching = false
 	local jump = false
 	local verticalImpulse = 0
-
-	local speed = flat.Magnitude
 
 	-- Дайв: рывок в направлении движения с небольшим подскоком.
 	if input.dive and grounded and not diving and not sliding and proneTime <= 0 and speed >= Tuning.DiveMinSpeed then

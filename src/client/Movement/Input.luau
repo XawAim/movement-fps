@@ -4,6 +4,7 @@
 -- Ctrl/C — присед и слайд, Space — прыжок, Z — дайв,
 -- V — вид от первого/третьего лица, F2 — отладочная панель.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -13,8 +14,7 @@ local Movement = Shared:WaitForChild("Movement")
 local Tuning = require(Movement:WaitForChild("Tuning"))
 
 local Input = {}
-
-local DOUBLE_TAP_TIME = Tuning.TacSprintDoubleTapTime
+local player = Players.LocalPlayer
 
 local jumpPressed = false
 local slidePressed = false
@@ -22,7 +22,7 @@ local divePressed = false
 local tacSprintPressed = false
 local viewTogglePressed = false
 local hudTogglePressed = false
-local lastSprintPress = -math.huge
+local lastSprintPress = 0
 
 -- В чате и текстовых полях клавиши не должны двигать персонажа.
 local function isTyping(): boolean
@@ -43,11 +43,23 @@ UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boo
 	elseif key == Enum.KeyCode.Z then
 		divePressed = true
 	elseif key == Enum.KeyCode.LeftShift then
-		local now = os.clock()
-		if now - lastSprintPress <= DOUBLE_TAP_TIME then
+		local speed = 0
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local velocity = root.AssemblyLinearVelocity
+			speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+		end
+
+		-- Второе нажатие Shift уже во время движения = тактический спринт.
+		-- Остановился/просел по скорости — следующее нажатие снова первое.
+		if speed < Tuning.WalkSpeed - 1 then
+			lastSprintPress = 0
+		end
+		if lastSprintPress > 0 and speed >= Tuning.WalkSpeed - 1 then
 			tacSprintPressed = true
 		end
-		lastSprintPress = now
+		lastSprintPress = os.clock()
 	elseif key == Enum.KeyCode.V then
 		viewTogglePressed = true
 	elseif key == Enum.KeyCode.F2 then

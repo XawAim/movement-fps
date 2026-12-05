@@ -1,14 +1,9 @@
 --!strict
+local Workspace = game:GetService("Workspace")
+
 -- Прослойка между мотором и телом.
 -- Мотор не знает про Humanoid. Всё, что ему нужно, умеет этот модуль.
 -- Если однажды перейдём на своё тело — меняется только этот файл.
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
-
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Movement = Shared:WaitForChild("Movement")
-local Tuning = require(Movement:WaitForChild("Tuning"))
 
 export type Body = {
 	humanoid: Humanoid,
@@ -39,6 +34,10 @@ function HumanoidBody.new(character: Model): Body
 	self.humanoid.AutoRotate = false
 	self.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 
+	self.rayParams = RaycastParams.new()
+	self.rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	self.rayParams.FilterDescendantsInstances = { character }
+
 	-- Если стандартный ввод всё же выбьет Humanoid из Physics (прыжок, посадка),
 	-- возвращаем его назад. Иначе Roblox начнёт тормозить нашу скорость.
 	self.humanoid.StateChanged:Connect(function(_, newState: Enum.HumanoidStateType)
@@ -46,10 +45,6 @@ function HumanoidBody.new(character: Model): Body
 			self.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 		end
 	end)
-
-	self.rayParams = RaycastParams.new()
-	self.rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	self.rayParams.FilterDescendantsInstances = { character }
 
 	return self
 end
@@ -59,9 +54,14 @@ function HumanoidBody:isAlive(): boolean
 end
 
 function HumanoidBody:isGrounded(): boolean
-	local origin = self.root.Position
-	local result = Workspace:Raycast(origin, Vector3.new(0, -Tuning.GroundRayLength, 0), self.rayParams)
+	if self.humanoid.FloorMaterial ~= Enum.Material.Air then
+		return true
+	end
 
+	-- В Physics FloorMaterial может оставаться Air. Тогда короткий луч
+	-- от root до пола по фактической высоте таза, а не фиксированные 3.5.
+	local distance = math.max(2.5, self.humanoid.HipHeight + self.root.Size.Y * 0.5 + 0.15)
+	local result = Workspace:Raycast(self.root.Position, Vector3.new(0, -distance, 0), self.rayParams)
 	return result ~= nil and result.Normal.Y > 0.7
 end
 

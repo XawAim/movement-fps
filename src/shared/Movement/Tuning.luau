@@ -25,11 +25,10 @@ local Tuning = {
 	MaxStepDt = 1 / 20,
 	GroundRayLength = 3.5,
 
-	-- Тактический спринт
-	TacSprintDuration = 2.5,
-	TacSprintCooldown = 5,
-	-- Окно двойного нажатия Shift
-	TacSprintDoubleTapTime = 0.28,
+	-- Тактический спринт: после спринта второе нажатие Shift включает его
+	-- и держит до остановки/просадки скорости, а не 2.5 секунды.
+	TacSprintCooldown = 0.5,
+	TacSprintCancelSpeed = 18,
 
 	-- Слайд
 	SlideSpeed = 31,
