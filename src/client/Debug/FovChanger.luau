@@ -3,6 +3,7 @@
 -- минус/равно — точная подстройка. Работает и в игре, не только в dev.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local FovConfig = require(script.Parent.Parent:WaitForChild("Camera"):WaitForChild("FovConfig"))
@@ -239,6 +240,20 @@ function FovChanger.start()
 
 	update()
 	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- Курсор может сброситься после респавна, выхода из меню Roblox или
+	-- смены фокуса окна. Держим его залоченным, пока не открыта FOV-панель
+	-- и не введён текст. Это же лечит macOS shake-to-find.
+	RunService.RenderStepped:Connect(function()
+		local showCursor = gui.Enabled or UserInputService:GetFocusedTextBox() ~= nil
+		local wantedBehavior = if showCursor then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
+		if UserInputService.MouseIconEnabled ~= showCursor then
+			UserInputService.MouseIconEnabled = showCursor
+		end
+		if UserInputService.MouseBehavior ~= wantedBehavior then
+			UserInputService.MouseBehavior = wantedBehavior
+		end
+	end)
 end
 
 return FovChanger
