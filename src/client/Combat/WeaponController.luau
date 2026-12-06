@@ -2,9 +2,11 @@
 -- Клиентский сандбокс-бой: LMB -> FireRequest, ShotResult -> трассер и хитмаркер.
 -- Патроны пока бесконечные; это первый боевой срез.
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -13,6 +15,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Contracts = require(Shared:WaitForChild("Contracts"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Weapons = require(Shared:WaitForChild("Weapons"):WaitForChild("Definitions"))
+local Feel = require(Shared:WaitForChild("Weapons"):WaitForChild("Feel"))
+
+local CameraFx = require(script.Parent.Parent:WaitForChild("Camera"):WaitForChild("CameraFx"))
+local Controller = require(script.Parent.Parent:WaitForChild("Movement"):WaitForChild("Controller"))
 
 local WeaponController = {}
 local started = false
@@ -49,6 +55,11 @@ local function makeCrosshair(parent: Instance)
 		line.BorderSizePixel = 0
 		line.Parent = center
 	end
+
+	local scale = Instance.new("UIScale")
+	scale.Scale = 1
+	scale.Parent = center
+	return scale
 end
 
 function WeaponController.start()
@@ -58,8 +69,9 @@ function WeaponController.start()
 	started = true
 
 	local weapon = Weapons[WEAPON_ID]
-	if not weapon then
-		warn("[WeaponController] missing weapon definition " .. WEAPON_ID)
+	local feel = Feel[WEAPON_ID]
+	if not weapon or not feel then
+		warn("[WeaponController] missing weapon definition or feel " .. WEAPON_ID)
 		return
 	end
 
@@ -72,7 +84,7 @@ function WeaponController.start()
 	gui.IgnoreGuiInset = true
 	gui.Parent = playerGui
 
-	makeCrosshair(gui)
+	local crosshairScale = makeCrosshair(gui)
 
 	local hitmarker = Instance.new("Frame")
 	hitmarker.Name = "Hitmarker"
@@ -111,6 +123,69 @@ function WeaponController.start()
 	local resultRemote = Remotes.get("ShotResult") :: any
 
 	local hitToken = 0
+	local shotSound = Instance.new("Sound")
+	shotSound.SoundId = feel.shotSoundId
+	shotSound.Volume = 0.35
+	shotSound.Parent = SoundService
+
+	local hitSound = Instance.new("Sound")
+	hitSound.SoundId = feel.hitSoundId
+	hitSound.Volume = 0.25
+	hitSound.Parent = SoundService
+
+	local function showMuzzleFlash()
+		local muzzle = Controller.getMuzzle()
+		if not muzzle or not muzzle.Parent then
+			return
+		end
+
+		local flash = Instance.new("Part")
+		flash.Name = "MuzzleFlash"
+		flash.Anchored = true
+		flash.CanCollide = false
+		flash.CanQuery = false
+		flash.CanTouch = false
+		flash.CastShadow = false
+		flash.Material = Enum.Material.Neon
+		flash.Color = Color3.fromRGB(255, 190, 90)
+		flash.Transparency = 0.15
+		flash.Size = Vector3.new(0.14, 0.14, 0.14)
+		flash.CFrame = CFrame.new(muzzle.Position)
+		flash.Parent = Workspace
+
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 180, 80)
+		light.Brightness = 5
+		light.Range = 10
+		light.Parent = flash
+
+		Debris:AddItem(flash, 0.05)
+	end
+
+	local function showImpact(point: Vector3, headshot: boolean)
+		local impact = Instance.new("Part")
+		impact.Name = "BulletImpact"
+		impact.Anchored = true
+		impact.CanCollide = false
+		impact.CanQuery = false
+		impact.CanTouch = false
+		impact.CastShadow = false
+		impact.Material = Enum.Material.Neon
+		impact.Color = if headshot then Color3.fromRGB(255, 80, 60) else Color3.fromRGB(255, 170, 80)
+		impact.Transparency = 0.2
+		impact.Size = Vector3.new(0.12, 0.12, 0.12)
+		impact.CFrame = CFrame.new(point)
+		impact.Parent = Workspace
+
+		local light = Instance.new("PointLight")
+		light.Color = impact.Color
+		light.Brightness = 3
+		light.Range = 6
+		light.Parent = impact
+
+		Debris:AddItem(impact, 0.08)
+	end
+
 	local function showHitmarker(headshot: boolean)
 		hitToken += 1
 		local token = hitToken
@@ -138,8 +213,17 @@ function WeaponController.start()
 		if type(payload) ~= "table" or payload.hit ~= true then
 			return
 		end
-		if (tonumber(payload.damage) or 0) > 0 then
+		local damage = tonumber(payload.damage) or 0
+		if damage > 0 then
 			showHitmarker(payload.headshot == true)
+			if hitSound.SoundId ~= "" then
+				hitSound:Play()
+			end
+		end
+
+		local point = payload.point
+		if payload.hit == true and type(point) == "table" then
+			showImpact(Vector3.new(point.x, point.y, point.z), payload.headshot == true)
 		end
 	end)
 
@@ -160,6 +244,16 @@ function WeaponController.start()
 			origin = { x = origin.X, y = origin.Y, z = origin.Z },
 			direction = { x = direction.X, y = direction.Y, z = direction.Z },
 		})
+
+		-- Отдача и визуальный фидбек сразу, не ждём сервер.
+		CameraFx.addRecoil(feel.recoilPitch, (math.random() * 2 - 1) * feel.recoilYaw, feel.recoilRecovery)
+		Controller.kickViewmodel(feel.viewmodelKick)
+		showMuzzleFlash()
+		crosshairScale.Scale = 1.22
+		TweenService:Create(crosshairScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
+		if shotSound.SoundId ~= "" then
+			shotSound:Play()
+		end
 	end
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)

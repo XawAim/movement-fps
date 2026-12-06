@@ -164,6 +164,7 @@ local function onCharacter(character: Model)
 	clearPending()
 
 	CameraFx.setHumanoid(newBody.humanoid)
+	CameraFx.resetRecoil()
 end
 
 local function startMantle(currentBody: HumanoidBody.Body, data: HumanoidBody.Mantle, direction: Vector3)
@@ -581,6 +582,21 @@ function Controller.applyCorrection(payload: any)
 		softTarget = targetPosition
 		softRemaining = Config.Network.CorrectionSmoothSeconds
 	end
+end
+
+function Controller.kickViewmodel(amount: number)
+	local current = viewmodel
+	if current then
+		current:kick(amount)
+	end
+end
+
+function Controller.getMuzzle(): BasePart?
+	local current = viewmodel
+	if current then
+		return current:getMuzzle()
+	end
+	return nil
 end
 
 function Controller.start()

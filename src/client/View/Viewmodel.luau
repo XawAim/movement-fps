@@ -36,6 +36,7 @@ export type Handle = {
 	setState: (info: Info) -> (),
 	setVisible: (visible: boolean) -> (),
 	getMuzzle: () -> BasePart,
+	kick: (amount: number) -> (),
 }
 
 local Viewmodel = {}
@@ -58,6 +59,7 @@ function Viewmodel.start(): Handle
 			getMuzzle = function(): BasePart
 				return placeholder
 			end,
+			kick = function(_amount: number) end,
 		}
 	end
 
@@ -101,6 +103,7 @@ function Viewmodel.start(): Handle
 	local sway = CFrame.new()
 	local phase = 0
 	local landDip = 0
+	local kick = 0
 	local slideBlend = 0
 	local sprintBlend = 0
 	local tacSprintBlend = 0
@@ -310,6 +313,7 @@ function Viewmodel.start(): Handle
 			end
 			wasGrounded = state.grounded
 			landDip += (0 - landDip) * (1 - math.exp(-14 * dt))
+			kick += (0 - kick) * (1 - math.exp(-16 * dt))
 
 			-- Покачивание при беге.
 			local speedFactor = math.clamp(state.speed / Tuning.SprintSpeed, 0, 1.25)
@@ -366,10 +370,12 @@ function Viewmodel.start(): Handle
 					WeaponViewConfig.AimRotation.Z
 				)
 
+			local kickPose = CFrame.new(0, 0, kick) * CFrame.Angles(-kick * 1.2, 0, 0)
 			local pose = configPose()
 				* sway
 				* CFrame.new(bobX + state.lateral * 0.008, bobY + landDip, 0)
 				* CFrame.Angles(airTilt, 0, lateralLean)
+				* kickPose
 			pose = pose * CFrame.new():Lerp(slidePose, slideBlend)
 			pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend)
 			pose = pose * CFrame.new():Lerp(tacSprintPose, tacSprintBlend)
@@ -402,6 +408,9 @@ function Viewmodel.start(): Handle
 		end,
 		getMuzzle = function(): BasePart
 			return muzzle
+		end,
+		kick = function(amount: number)
+			kick = math.clamp(kick + amount, 0, 0.14)
 		end,
 	}
 end

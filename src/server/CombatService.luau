@@ -12,10 +12,12 @@ local Contracts = require(Shared:WaitForChild("Contracts"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Weapons = require(Shared:WaitForChild("Weapons"):WaitForChild("Definitions"))
+local Feel = require(Shared:WaitForChild("Weapons"):WaitForChild("Feel"))
 
 local CombatService = {}
 local started = false
 local lastShot: { [Player]: number } = {}
+local shotStates: { [Player]: { bloom: number, lastTime: number } } = {}
 
 local function sendResult(player: Player, payload: any)
 	local result = {
@@ -85,12 +87,42 @@ local function onFireRequest(player: Player, payload: any)
 	lastShot[player] = now
 
 	local origin = Vector3.new(payload.origin.x, payload.origin.y, payload.origin.z)
-	local direction = Vector3.new(payload.direction.x, payload.direction.y, payload.direction.z)
+	local aimDirection = Vector3.new(payload.direction.x, payload.direction.y, payload.direction.z)
 	local reference = root.Position + Vector3.new(0, 1.5, 0)
 	if (origin - reference).Magnitude > 10 then
 		Logger.warn("CombatService", string.format("%s fire origin rejected", player.Name))
 		return
 	end
+
+	local feel = Feel[weapon.id]
+	if not feel then
+		return
+	end
+
+	local shotState = shotStates[player]
+	if not shotState then
+		shotState = { bloom = 0, lastTime = now }
+	end
+	if now - shotState.lastTime > feel.bloomReset then
+		shotState.bloom = 0
+	end
+	shotState.lastTime = now
+
+	local baseSpread = math.rad(weapon.spreadDeg)
+	local spread = math.min(baseSpread + feel.maxBloom, baseSpread + shotState.bloom)
+	local rng = Random.new(payload.sequence * 7919 + player.UserId)
+	local right = aimDirection:Cross(Vector3.yAxis)
+	if right.Magnitude < 1e-4 then
+		right = aimDirection:Cross(Vector3.xAxis)
+	end
+	right = right.Unit
+	local up = right:Cross(aimDirection).Unit
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local radius = spread * math.sqrt(rng:NextNumber(0, 1))
+	local direction = (aimDirection + right * math.cos(angle) * radius + up * math.sin(angle) * radius).Unit
+
+	shotState.bloom = math.min(feel.maxBloom, shotState.bloom + feel.bloomPerShot)
+	shotStates[player] = shotState
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -152,6 +184,7 @@ function CombatService.start()
 	Players.RespawnTime = Config.Match.RespawnSeconds
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastShot[player] = nil
+		shotStates[player] = nil
 	end)
 
 	Logger.info("CombatService", "sandbox combat started")
