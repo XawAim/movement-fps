@@ -330,30 +330,56 @@ local function onFireRequest(player: Player, payload: any)
 		maxWalls = 0,
 		damageMultiplier = 1,
 	}
+	local bulletSpeed = Ballistics.bulletSpeedStuds(weapon)
 	Remotes.get("ShotTrace"):FireClient(player, {
 		origin = { x = origin.X, y = origin.Y, z = origin.Z },
 		direction = { x = direction.X, y = direction.Y, z = direction.Z },
-		speed = weapon.bulletSpeed,
+		speed = bulletSpeed,
 	})
-	table.insert(activeBullets, {
-		player = player,
-		weapon = weapon,
-		feel = feel,
-		payload = payload,
-		origin = origin,
-		position = origin,
-		velocity = direction * weapon.bulletSpeed,
-		traveled = 0,
-		life = 0,
-		range = weapon.rangeStuds,
-		remainingDepth = penetration.maxDepth,
-		maxWalls = penetration.maxWalls,
-		damageMultiplier = penetration.damageMultiplier,
-		damageScale = 1,
-		penetrations = 0,
-		params = params,
-		active = true,
-	})
+
+	local function makeBullet()
+		return {
+			player = player,
+			weapon = weapon,
+			feel = feel,
+			payload = payload,
+			origin = origin,
+			position = origin,
+			velocity = direction * bulletSpeed,
+			traveled = 0,
+			life = 0,
+			range = weapon.rangeStuds,
+			remainingDepth = penetration.maxDepth,
+			maxWalls = penetration.maxWalls,
+			damageMultiplier = penetration.damageMultiplier,
+			damageScale = 1,
+			penetrations = 0,
+			params = params,
+			active = true,
+		}
+	end
+
+	-- Ближняя зона: мгновенный hitscan, как в BO6.
+	local hitscanRange = tonumber(Ballistics.HitscanRange[weapon.id]) or 0
+	if hitscanRange > 0 then
+		local restore = LagCompensation.rewind(player)
+		local result = Workspace:Raycast(origin, direction * math.min(hitscanRange, weapon.rangeStuds), params)
+		if restore then
+			restore()
+		end
+		if result then
+			local part = result.Instance
+			local penetrable = part:GetAttribute("Penetrable") == true
+			if not penetrable then
+				local bullet = makeBullet()
+				bullet.damageScale = 1
+				resolveBulletHit(bullet, result)
+				return
+			end
+		end
+	end
+
+	table.insert(activeBullets, makeBullet())
 end
 
 function CombatService.start()
