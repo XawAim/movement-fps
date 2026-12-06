@@ -30,8 +30,8 @@ function GunTuner.start()
 	gui.Parent = playerGui
 
 	local panel = Instance.new("Frame")
-	panel.Position = UDim2.new(1, -360, 0, 110)
-	panel.Size = UDim2.fromOffset(344, 150)
+	panel.Position = UDim2.new(1, -386, 0, 110)
+	panel.Size = UDim2.fromOffset(370, 176)
 	panel.BackgroundColor3 = Color3.fromRGB(12, 13, 17)
 	panel.BackgroundTransparency = 0.2
 	panel.BorderSizePixel = 0
@@ -58,11 +58,12 @@ function GunTuner.start()
 		return string.format(
 			"VIEWMODEL  F4 hide  F6 mode\n"
 				.. "MODE: %s  (hold RMB to preview)\n"
-				.. "offset  x %.2f  y %.2f  z %.2f\n"
-				.. "rot     x %.0f  y %.0f  z %.0f\n"
+				.. "offset  x %.3f  y %.3f  z %.3f\n"
+				.. "rot     x %.1f  y %.1f  z %.1f\n"
 				.. "scale   %.2f (HIP)\n"
 				.. "arrows X/Y  PgUp/PgDn Z\n"
-				.. "I/K X  J/L Y  U/O Z  [ ] scale",
+				.. "I/K X  J/L Y  U/O Z  [ ] scale\n"
+				.. "Shift fine  Ctrl coarse",
 			if aimMode then "ADS" else "HIP",
 			o.X,
 			o.Y,
@@ -106,8 +107,10 @@ function GunTuner.start()
 		end
 
 		local key = input.KeyCode
-		local step = 0.02
-		local rotStep = math.rad(2)
+		local fine = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+		local coarse = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+		local step = if fine then 0.001 elseif coarse then 0.02 else 0.005
+		local rotStep = math.rad(if fine then 0.1 elseif coarse then 2 else 0.5)
 
 		if key == Enum.KeyCode.F4 then
 			panel.Visible = not panel.Visible

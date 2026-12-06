@@ -26,6 +26,8 @@ local sequence = 0
 local firing = false
 local aiming = false
 local accumulator = 0
+local shotIndex = 0
+local lastShotAt = 0
 
 local WEAPON_ID = "honey_badger"
 
@@ -368,8 +370,22 @@ function WeaponController.start()
 		})
 
 		-- Отдача и визуальный фидбек сразу, не ждём сервер.
-		CameraFx.addRecoil(feel.recoilPitch, (math.random() * 2 - 1) * feel.recoilYaw, feel.recoilRecovery)
-		Controller.kickViewmodel(feel.viewmodelKick)
+		-- Паттерн детерминированный: его можно выучить и компенсировать.
+		local now = os.clock()
+		if now - lastShotAt > feel.recoilReset then
+			shotIndex = 0
+		end
+		shotIndex += 1
+		lastShotAt = now
+		local pattern = feel.recoilPattern
+		local step = pattern[((shotIndex - 1) % #pattern) + 1]
+		local recoilScale = if aiming then feel.adsRecoilMultiplier else 1
+		CameraFx.addRecoil(
+			math.rad(step.pitchDeg) * recoilScale,
+			math.rad(step.yawDeg) * recoilScale,
+			feel.recoilRecovery
+		)
+		Controller.kickViewmodel(feel.viewmodelKick * (if aiming then 0.7 else 1))
 		showMuzzleFlash()
 		crosshair.kick(4)
 		if shotSound.SoundId ~= "" then
@@ -380,6 +396,8 @@ function WeaponController.start()
 	player.CharacterAdded:Connect(function()
 		aiming = false
 		firing = false
+		shotIndex = 0
+		lastShotAt = 0
 		Controller.setAiming(false)
 		crosshair.setVisible(true)
 	end)
