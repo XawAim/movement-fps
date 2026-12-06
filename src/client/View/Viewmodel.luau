@@ -10,7 +10,9 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Movement = Shared:WaitForChild("Movement")
+
 local Tuning = require(Movement:WaitForChild("Tuning"))
 local HeldWeapon = require(script.Parent:WaitForChild("HeldWeapon"))
 local WeaponViewConfig = require(script.Parent:WaitForChild("WeaponViewConfig"))
@@ -48,6 +50,28 @@ local function configPose(): CFrame
 end
 
 function Viewmodel.start(): Handle
+	if Config.Environment == "dev" then
+		local c = WeaponViewConfig
+		print(
+			string.format(
+				"[Viewmodel] scale %.2f | hip %.3f/%.3f/%.3f rot %.1f/%.1f/%.1f | ADS %.3f/%.3f/%.3f rot %.1f/%.1f/%.1f",
+				c.Scale,
+				c.Offset.X,
+				c.Offset.Y,
+				c.Offset.Z,
+				math.deg(c.Rotation.X),
+				math.deg(c.Rotation.Y),
+				math.deg(c.Rotation.Z),
+				c.AimOffset.X,
+				c.AimOffset.Y,
+				c.AimOffset.Z,
+				math.deg(c.AimRotation.X),
+				math.deg(c.AimRotation.Y),
+				math.deg(c.AimRotation.Z)
+			)
+		)
+	end
+
 	local built = HeldWeapon.build()
 	if not built then
 		warn("[Viewmodel] HoneyBadger asset not found; weapon viewmodel disabled")

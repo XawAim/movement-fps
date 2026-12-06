@@ -386,6 +386,11 @@ function WeaponController.start()
 				math.rad(step.yawDeg) * feel.adsRecoilMultiplier,
 				feel.recoilRecovery
 			)
+			CameraFx.addScreenShake(
+				(math.random() * 2 - 1) * feel.adsScreenShake,
+				(math.random() * 2 - 1) * feel.adsScreenShake,
+				feel.shakeRecovery
+			)
 			Controller.shakeViewmodel(
 				math.rad((math.random() * 2 - 1) * feel.adsShakePitchDeg),
 				math.rad((math.random() * 2 - 1) * feel.adsShakeYawDeg),
@@ -395,6 +400,11 @@ function WeaponController.start()
 		else
 			shotIndex = 0
 			lastShotAt = now
+			CameraFx.addScreenShake(
+				(math.random() * 2 - 1) * feel.hipScreenShake,
+				(math.random() * 2 - 1) * feel.hipScreenShake,
+				feel.shakeRecovery
+			)
 			Controller.shakeViewmodel(
 				math.rad((math.random() * 2 - 1) * feel.hipShakePitchDeg),
 				math.rad((math.random() * 2 - 1) * feel.hipShakeYawDeg),

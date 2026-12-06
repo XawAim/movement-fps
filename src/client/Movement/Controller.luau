@@ -442,9 +442,10 @@ local function step(dt: number)
 
 	-- Камера: FOV на разгон, просадка и наклон под состояние.
 	local lateral = lateralInput(direction)
+	local aimStability = 1 - CameraFx.getAimBlend() * 0.85
 	local fovAdd = 0
 	local drop = 0
-	local roll = -lateral * Tuning.StrafeRoll
+	local roll = -lateral * Tuning.StrafeRoll * aimStability
 
 	if mantling then
 		fovAdd = Tuning.MantleFovAdd
@@ -459,7 +460,7 @@ local function step(dt: number)
 	elseif state.sliding then
 		fovAdd = Tuning.SlideFovAdd
 		drop = Tuning.SlideCameraDrop
-		roll = -lateral * Tuning.SlideRoll
+		roll = -lateral * Tuning.SlideRoll * aimStability
 	elseif state.crouching then
 		drop = Tuning.CrouchCameraDrop
 		roll = 0
@@ -471,7 +472,7 @@ local function step(dt: number)
 		fovAdd = baseAdd * math.clamp(speed / topSpeed, 0.4, 1.1)
 	end
 
-	local shift = lateral * Tuning.StrafeCameraShift
+	local shift = lateral * Tuning.StrafeCameraShift * aimStability
 	if state.sliding or state.diving or state.prone or mantling then
 		shift *= 0.5
 	end
