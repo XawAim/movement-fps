@@ -1,50 +1,137 @@
 --!strict
 -- Настройки движения. Все числа здесь — стартовые гипотезы для тюнинга,
 -- а не финальные значения. Меняются в одном месте, без правки логики.
+--
+-- Ориентир — BO6-lite: спринт/слайд/дайв в любую сторону, такспринт только
+-- вперёд, slide-jump сохраняет моментум, мантл без ассистов.
 
 local Tuning = {
-	-- Горизонтальные скорости, студы/сек
-	WalkSpeed = 16,
-	SprintSpeed = 23,
+	-- Скорости, студы/сек. 1 студ = 0.28 м.
+	WalkSpeed = 15, -- 4.2 м/с
+	SprintSpeed = 22, -- 6.16 м/с
+	TacSprintSpeed = 27, -- 7.56 м/с
+	CrouchSpeed = 6, -- 1.68 м/с
+	ProneSpeed = 3, -- 0.84 м/с
+	-- ADS режет мобильность, но не превращает бойца в статую.
+	AdsWalkSpeed = 9.5,
+	AdsCrouchSpeed = 4.5,
 
-	-- Разгон и торможение, студы/сек^2
-	GroundAccel = 80,
-	GroundFriction = 55,
-	AirAccel = 32,
-	-- Как быстро гасим скорость выше лимита (после слайда, прыжка со слайда)
-	OverSpeedFriction = 22,
+	-- Отклик, студы/сек^2. Земля резкая, как в COD.
+	GroundAccel = 170,
+	GroundFriction = 90,
+	-- Стоимость резкой смены направления: скорость и разгон режутся.
+	TurnSpeedLoss = 0.35,
+	TurnAccelLoss = 0.6,
+	TurnSlowDecay = 3.0,
+	AirAccel = 70,
+	-- Как быстро гасим скорость выше лимита (после слайда, прыжка со слайда).
+	OverSpeedFriction = 32,
 
-	-- Прыжок: начальная скорость вверх, студы/сек
-	JumpVelocity = 52,
-	-- Сколько времени помним нажатие прыжка до приземления
-	JumpBufferTime = 0.15,
-	-- Можно прыгнуть чуть после того, как сошёл с края
-	CoyoteTime = 0.12,
+	-- Прыжок. Ниже гравитация в воздухе = длиннее и медленнее падение.
+	JumpVelocity = 30,
+	AirGravityScale = 0.64,
+	-- На спуске падаем быстрее: прыжок короткий, без «парашюта».
+	FallGravityScale = 0.72,
+	JumpBufferTime = 0.1,
+	CoyoteTime = 0.15,
+	-- Джамп-фатига нет: каждый прыжок одинаковый, jump-shot разрешён.
+	JumpCooldown = 0.34,
+	MaxStepDt = 1 / 30,
+	GroundRayLength = 4,
 
-	-- Защита от гигантского шага при лаге
-	MaxStepDt = 1 / 20,
-	-- Дальность проверки земли вниз от корня персонажа
-	GroundRayLength = 3.5,
+	-- Тактический спринт: 4.5 секунды, только вперёд, перезаряжается на бегу.
+	TacSprintDuration = 4.5,
+	TacSprintRecharge = 0.2,
+	TacSprintCancelSpeed = 18,
 
-	-- Слайд
-	SlideSpeed = 32,
-	SlideDuration = 0.8,
-	SlideFriction = 5,
-	SlideSteerAccel = 18,
-	SlideMinSpeed = 10,
+	-- Слайд. Из такспринта длиннее и быстрее, чем из обычного спринта.
+	SlideSpeed = 30,
+	SprintSlideSpeed = 24,
+	SlideDuration = 0.45,
+	TacSlideDuration = 0.7,
+	SlideFriction = 10,
+	SlideSteerAccel = 14,
+	SlideSlopeAccel = 55,
+	SlideMinSpeed = 16,
 	SlideEndSpeed = 16,
 	SlideCooldown = 0.3,
 
+	-- Дайв и лежание
+	DiveSpeed = 26,
+	DiveUpVelocity = 32,
+	DiveGravityScale = 0.62,
+	DiveMinSpeed = 16,
+	DiveMinAirTime = 0.12,
+	DiveCooldown = 1.0,
+	DiveLandingKick = 1.8,
+	DiveProneLock = 0.6,
+	-- После дайва вставание и выход в любом направлении замедлены.
+	DiveGetUpTime = 0.45,
+	DiveGetUpSpeedMultiplier = 0.5,
+	ProneTime = 0.3,
+	ProneFriction = 140,
+
+	-- Мантл: подъём на уступ без отдельной кнопки.
+	MantleReach = 2.8,
+	MantleMinHeight = 1.6,
+	MantleMaxHeight = 5.5,
+	MantleMinDuration = 0.2,
+	MantleMaxDuration = 0.38,
+	MantleCooldown = 0.25,
+	MantleForwardBoost = 0.85,
+	MantleClearance = 4,
+
 	-- Камера и ощущение
-	ForceFirstPerson = true,
-	BaseFov = 70,
+	DefaultThirdPerson = false,
+	-- MVP: только первый вид. Третий остаётся dev-инструментом.
+	AllowThirdPerson = false,
+	ThirdPersonShoulderOffset = 0,
+	ThirdPersonMinZoom = 10,
+	ThirdPersonMaxZoom = 16,
+	FirstPersonZoom = 0.5,
+	CrouchCameraDrop = 1.2,
+	LandingKickScale = 0.012,
+	LandingKickMax = 2.8,
+	ViewmodelLandingDipScale = 0.0018,
+	ViewmodelLandingDipMax = 0.022,
+	ViewmodelJumpKick = 0.035,
+	ViewmodelJumpKickRecovery = 14,
+	CameraImpulseDecay = 11,
+	BaseFov = 82,
 	SprintFovAdd = 5,
+	TacSprintFovAdd = 9,
 	SlideFovAdd = 12,
-	SlideCameraDrop = 1.2,
-	SlideRoll = math.rad(8),
-	FovLerp = 8,
-	RollLerp = 7,
-	DropLerp = 9,
+	DiveFovAdd = 10,
+	MantleFovAdd = 4,
+	AirFovAdd = 2,
+	SlideCameraDrop = 1.4,
+	ProneCameraDrop = 1.8,
+	DiveCameraDrop = 1.1,
+	SlideRoll = math.rad(9),
+	StrafeRoll = math.rad(4),
+	StrafeCameraShift = 0.15,
+	-- Сглаживание наклона viewmodel при стрейфе.
+	ViewmodelStrafeLerp = 5.5,
+	ViewmodelStrafeRoll = 0.06,
+	ViewmodelStrafePosition = 0.012,
+	ViewmodelWalkSwayRoll = 0.018,
+	ViewmodelWalkSwayPosition = 0.007,
+	-- Пружина look-свея: мягче вход, но без резинового лага.
+	ViewmodelSwayStiffness = 140,
+	ViewmodelSwayDamping = 18,
+	AimFov = 55,
+	-- 95% вскидки за ~0.29 с (ARX ADS).
+	AimLerp = 10.34,
+	DefaultAdsTime = 0.29,
+	-- Жёсткое приземление временно замедляет вскидку.
+	HardLandingSpeed = 22,
+	HardLandingAdsTimeMultiplier = 1.8,
+	HardLandingPenaltyTime = 1.0,
+	HardLandingSlowTime = 0.25,
+	HardLandingSlowMultiplier = 0.65,
+	FovLerp = 12,
+	RollLerp = 8,
+	DropLerp = 10,
 }
 
 return table.freeze(Tuning)

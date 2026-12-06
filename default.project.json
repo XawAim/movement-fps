@@ -1,33 +1,42 @@
 {
-	"name": "movement-fps",
-	"tree": {
-		"$className": "DataModel",
-		"ReplicatedStorage": {
-			"$className": "ReplicatedStorage",
-			"Shared": {
-				"$path": "src/shared"
-			}
-		},
-		"ServerScriptService": {
-			"$className": "ServerScriptService",
-			"Server": {
-				"$path": "src/server"
-			}
-		},
-		"StarterPlayer": {
-			"$className": "StarterPlayer",
-			"StarterPlayerScripts": {
-				"$className": "StarterPlayerScripts",
-				"Client": {
-					"$path": "src/client"
-				}
-			}
-		},
-		"StarterGui": {
-			"$className": "StarterGui",
-			"UI": {
-				"$path": "src/ui"
-			}
-		}
-	}
+ "name": "movement-fps",
+ "tree": {
+  "$className": "DataModel",
+  "ReplicatedStorage": {
+   "$className": "ReplicatedStorage",
+   "Shared": {
+    "$path": "src/shared"
+   },
+   "Assets": {
+    "$className": "Folder",
+    "HoneyBadger": {
+     "$path": "assets/models/honey_badger/HoneyBadger.rbxm"
+    },
+    "BerettaARX": {
+     "$path": "assets/models/beretta_arx/BerettaARX.rbxm"
+    }
+   }
+  },
+  "ServerScriptService": {
+   "$className": "ServerScriptService",
+   "Server": {
+    "$path": "src/server"
+   }
+  },
+  "StarterPlayer": {
+   "$className": "StarterPlayer",
+   "StarterPlayerScripts": {
+    "$className": "StarterPlayerScripts",
+    "Client": {
+     "$path": "src/client"
+    }
+   }
+  },
+  "StarterGui": {
+   "$className": "StarterGui",
+   "UI": {
+    "$path": "src/ui"
+   }
+  }
+ }
 }

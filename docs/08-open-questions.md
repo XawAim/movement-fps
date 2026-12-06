@@ -1,4 +1,6 @@
 # 08 — OPEN QUESTIONS
+
+**Решения 2026-12-04 (G0 packet):** OQ-01, OQ-02, OQ-05, OQ-08 (P1), OQ-19 — приняты. OQ-04/14/26 — defaults до возражения. Вторая подпись P2 по ADR-002/контрактам открыта.
 Nothing here is a team decision. Each item states why it matters, who must decide, the deadline, and a recommended default `[P]` if the team has no strong opinion. Unanswered questions become Phase-level risks, not background noise.
 
 ---
@@ -21,7 +23,7 @@ Nothing here is a team decision. Each item states why it matters, who must decid
 *Why:* the board already warns that two developers cannot sustain content cadence; scope is the only lever. *Decide:* both. *By:* G0. *Default `[P]`:* 3 weapons, 1 map at MVP (+1 in beta), 1 mode, no monetization, no cosmetics.
 
 **OQ-06 — Crouch?**
-*Why:* the board never mentions it, but it affects hitboxes, map cover heights, movement feel and UI. *Decide:* P1 + P2. *By:* G1. *Default `[P]`:* no crouch in MVP; cover is designed around slide and jump. Revisit only if playtests demand it.
+*Why:* the board never mentions it, but it affects hitboxes, map cover heights, movement feel and UI. *Decide:* P1 + P2. *By:* G1. *Decision:* crouch остаётся в MVP. Присед участвует в движении и укрытиях; отдельный баланс скорости/точности — на G1.
 
 ---
 
@@ -34,7 +36,7 @@ Nothing here is a team decision. Each item states why it matters, who must decid
 *Why:* movement and hit registration must share one assumption. *Decide:* P1 authors, both sign. *By:* Sprint 1. *Default `[P]`:* client-simulated movement with server validation envelopes and smooth correction; server-authoritative hits.
 
 **OQ-09 — Hit detection for MVP: server ray vs client ray with re-validation?**
-*Why:* server ray is safer but can feel unfair under latency; client ray feels better but is exploitable. *Decide:* P2, P1 reviews. *By:* G1. *Default `[P]`:* server raycast from a validated client aim direction, small tolerance; evaluate lag compensation in Phase 3.
+*Why:* server ray is safer but can feel unfair under latency; client ray feels better but is exploitable. *Decide:* P2, P1 reviews. *By:* G1. *Decision:* нужна баллистика, а не лазерный hitscan. Снаряды с временем полёта проверяются сервером; параметры скорости/гравитации/допуска — отдельная задача P2. Лазерный instant-hit не используем как основную модель.
 
 **OQ-10 — Is lag compensation in MVP?**
 *Why:* it is a large system that can hide or create hit-registration bugs. *Decide:* P2. *By:* G2. *Default `[P]`:* no. Measure complaints first (BAL-04), implement in CMB-18 only if the data demands it.

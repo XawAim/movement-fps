@@ -19,6 +19,12 @@ Planning artifacts derived from the Miro board export (`Movement FPS — Concept
 | `08-open-questions.md` | 27 questions with deadlines and defaults | Before decisions are invented in code |
 | `00-словарь.md` | Простые названия вместо кодов задач | Когда непонятно, что значит `MOV-03` |
 | `decisions/001-персонаж.md` | Свой мотор + стандартное тело Roblox | Перед работой над движением |
+| `decisions/002-сеть.md` | Предложенная сетевая модель | Перед G0/сетью |
+| `contracts/` | Контракты v1: движение, бой, карты, матч | Перед кодом, который их использует |
+| `qa/two-client-test.md` | Обязательная проверка двух клиентов | До закрытия G0 |
+| `qa/g0-decision-packet.md` | Что подписать для G0 | Перед G0 |
+| `bal/ttk-v0.md` | Гипотезы TTK и урона | Перед боевым срезом |
+| `maps/movement-metrics-v0.md` | Числа движения и полигон | Перед тюнингом движения |
 
 ## Reading order
 

@@ -18,10 +18,26 @@
 | Контракт | Производитель | Потребители |
 |---|---|---|
 | `MovementSnapshot` | движение (P1) | бой (P2), UI (P1), валидация (P1) |
+| `MovementCorrection` | валидация движения (P1) | клиентский Controller (P1) |
 | `FireRequest` / `ShotResult` | клиент/сервер боя (P2) | UI (P1), телеметрия (P2) |
 | `DamageEvent` | бой (P2) | здоровье, UI, статистика (P1) |
 | `WeaponDefinition` | бой (P2) | прогрессия (P1), UI (P1) |
 | `MapMetadata` | карты (P2) | режимы (P2), спавны (P2) |
 | `MatchState` | режимы (P2) | UI (P1) |
 
-Пока ни один контракт не создан. Это первая задача Phase 0 после каркаса.
+## Статус v1
+
+Контракты v1 заморожены как v1: P1 проверил 2026-12-04; P2 review waived владельцем 2026-12-05.
+
+- [MovementSnapshot](movement-snapshot.md)
+- [MovementCorrection](movement-correction.md)
+- [FireRequest](fire-request.md)
+- [ShotResult](shot-result.md)
+- [DamageEvent](damage-event.md)
+- [WeaponDefinition](weapon-definition.md)
+- [MapMetadata](map-metadata.md)
+- [MatchState](match-state.md)
+
+Код формы и валидаторы: `src/shared/Contracts.luau`.
+Транспорт: `src/shared/RemoteSchema.luau`, `src/shared/Remotes.luau`.
+
