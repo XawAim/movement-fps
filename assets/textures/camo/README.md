@@ -14,3 +14,9 @@
 - 1024×1024 PNG, подготовлен из изображения пользователя.
 - Roblox Image asset: `rbxassetid://88545040160070`.
 - Второй камуфляж в cycle-списке.
+
+## Seamless variants
+
+- `white_e_kintsugi_seamless.png` — Roblox Image `rbxassetid://115209222442134`.
+- `color5_galaxy_seamless.png` — Roblox Image `rbxassetid://100511938891906`.
+- Собраны зеркальным тайлом 2×2 из 1024-версий; используются с новой UV-развёрткой ARX.
