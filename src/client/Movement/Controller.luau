@@ -629,6 +629,13 @@ function Controller.stopAction()
 	end
 end
 
+function Controller.toggleCamo()
+	local current = viewmodel
+	if current then
+		current.toggleCamo()
+	end
+end
+
 function Controller.isSprinting(): boolean
 	return Input.isSprinting() or state.tacSprintTime > 0
 end

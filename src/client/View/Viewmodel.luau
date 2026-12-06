@@ -42,6 +42,7 @@ export type Handle = {
 	shake: (pitch: number, yaw: number, back: number) -> (),
 	playReload: (duration: number) -> (),
 	stopAction: () -> (),
+	toggleCamo: () -> (),
 }
 
 local Viewmodel = {}
@@ -91,11 +92,29 @@ function Viewmodel.start(): Handle
 			shake = function(_pitch: number, _yaw: number, _back: number) end,
 			playReload = function(_duration: number) end,
 			stopAction = function() end,
+			toggleCamo = function() end,
 		}
 	end
 
 	local model = built.model
 	local muzzle = built.muzzle
+	local camoSurfaces: { { surface: SurfaceAppearance, part: MeshPart } } = {}
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("SurfaceAppearance") and descendant.Parent and descendant.Parent:IsA("MeshPart") then
+			table.insert(camoSurfaces, { surface = descendant, part = descendant.Parent })
+		end
+	end
+	local camoStash = Instance.new("Folder")
+	camoStash.Name = "CamoStash"
+	camoStash.Parent = model
+	local camoEnabled = true
+	local function setCamo(enabled: boolean)
+		camoEnabled = enabled
+		for _, entry in camoSurfaces do
+			entry.surface.Parent = if enabled then entry.part else camoStash
+		end
+	end
+	setCamo(WeaponViewConfig.CamoDefault)
 	local currentScale = WeaponViewConfig.Scale
 	model:ScaleTo(model:GetScale() * currentScale)
 	local aimLocal: CFrame? = nil
@@ -485,6 +504,9 @@ function Viewmodel.start(): Handle
 			startAction("reload", duration)
 		end,
 		stopAction = stopAction,
+		toggleCamo = function()
+			setCamo(not camoEnabled)
+		end,
 	}
 end
 

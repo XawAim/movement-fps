@@ -8,6 +8,7 @@ local WeaponViewConfig = {
 	AimRotation = Vector3.new(0, math.rad(-179.5), 0),
 	AimPointBack = 0.2,
 	AimPointFine = Vector3.new(0, -0.045, 0),
+	CamoDefault = true,
 }
 
 return WeaponViewConfig

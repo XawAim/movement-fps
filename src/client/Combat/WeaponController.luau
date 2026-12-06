@@ -603,6 +603,8 @@ function WeaponController.start()
 			accumulator = 60 / weapon.rpm
 		elseif input.KeyCode == Enum.KeyCode.F7 then
 			clearPatternMarks()
+		elseif input.KeyCode == Enum.KeyCode.F9 then
+			Controller.toggleCamo()
 		elseif input.KeyCode == Enum.KeyCode.R then
 			requestReload()
 		end
