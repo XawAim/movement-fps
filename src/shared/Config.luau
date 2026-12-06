@@ -26,6 +26,7 @@ local Config = {
 		ScoreLimit = 50,
 		DurationSeconds = 600,
 		RespawnSeconds = 3,
+		PlayerHealth = 300,
 	},
 
 	-- [P] PC + gamepad; mobile выключен для MVP.
@@ -76,7 +77,7 @@ function Config.validate(): (boolean, string?)
 	if not match then
 		return false, "Config.Match is missing"
 	end
-	for _, key in { "TeamSize", "ScoreLimit", "DurationSeconds", "RespawnSeconds" } do
+	for _, key in { "TeamSize", "ScoreLimit", "DurationSeconds", "RespawnSeconds", "PlayerHealth" } do
 		if not isNumber(match[key]) or match[key] <= 0 then
 			return false, string.format("Config.Match.%s must be a positive number", key)
 		end

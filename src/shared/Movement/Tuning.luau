@@ -103,7 +103,8 @@ local Tuning = {
 	StrafeRoll = math.rad(4),
 	StrafeCameraShift = 0.15,
 	AimFov = 55,
-	AimLerp = 12,
+	-- 95% вскидки за ~0.29 с (ARX ADS).
+	AimLerp = 10.34,
 	FovLerp = 12,
 	RollLerp = 8,
 	DropLerp = 10,

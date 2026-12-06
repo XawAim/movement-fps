@@ -95,8 +95,8 @@ local function targetDummy(x: number, z: number)
 	end
 
 	model.PrimaryPart = body
-	model:SetAttribute("TargetHealth", 100)
-	model:SetAttribute("TargetMaxHealth", 100)
+	model:SetAttribute("TargetHealth", 300)
+	model:SetAttribute("TargetMaxHealth", 300)
 	model:SetAttribute("TargetRespawnSeconds", 3)
 	model:SetAttribute("TargetDown", false)
 	model.Parent = folder

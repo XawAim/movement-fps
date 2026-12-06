@@ -407,7 +407,7 @@ function Viewmodel.start(): Handle
 				end
 			end
 
-			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-12 * dt))
+			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-Tuning.AimLerp * dt))
 			local moveScale = 1 - aimBlend
 			local bobScale = 1 - aimBlend
 			local tiltScale = 1 - aimBlend

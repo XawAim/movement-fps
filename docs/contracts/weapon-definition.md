@@ -19,6 +19,9 @@
 | `reserve` | integer > 0 | патроны | запас |
 | `reloadTime` | number > 0 | с | перезарядка с патронами в магазине |
 | `reloadTimeEmpty` | number > 0 | с | перезарядка с пустым магазином |
+| `adsTime` | number > 0 | с | время вскидки в ADS |
+| `sprintToFireTime` | number >= 0 | с | задержка после спринта |
+| `bulletSpeed` | number > 0 | м/с | скорость пули |
 | `spreadDeg` | number > 0 | градусы | базовый разброс |
 | `rangeStuds` | number > 0 | студы | максимальная дистанция |
 | `movementMultiplier` | number > 0 | × | множитель скорости с оружием |

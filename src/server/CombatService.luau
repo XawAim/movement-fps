@@ -204,6 +204,27 @@ function CombatService.start()
 
 	Remotes.onServer("FireRequest", onFireRequest)
 	Players.RespawnTime = Config.Match.RespawnSeconds
+
+	local function applyPlayerHealth(character: Model)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.MaxHealth = Config.Match.PlayerHealth
+			humanoid.Health = Config.Match.PlayerHealth
+		end
+	end
+
+	local function watchPlayer(player: Player)
+		player.CharacterAdded:Connect(applyPlayerHealth)
+		if player.Character then
+			applyPlayerHealth(player.Character)
+		end
+	end
+
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+	Players.PlayerAdded:Connect(watchPlayer)
+
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastShot[player] = nil
 		shotStates[player] = nil

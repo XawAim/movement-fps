@@ -28,6 +28,8 @@ local aiming = false
 local accumulator = 0
 local shotIndex = 0
 local lastShotAt = 0
+local wasSprinting = false
+local sprintBlockUntil = 0
 
 local WEAPON_ID = "beretta_arx"
 
@@ -483,6 +485,9 @@ function WeaponController.start()
 		if ammo.reloading then
 			return
 		end
+		if os.clock() < sprintBlockUntil then
+			return
+		end
 		if ammo.magazine <= 0 then
 			requestReload()
 			return
@@ -615,6 +620,12 @@ function WeaponController.start()
 
 	RunService.Heartbeat:Connect(function(dt: number)
 		crosshair.update(dt)
+
+		local sprinting = Controller.isSprinting()
+		if wasSprinting and not sprinting then
+			sprintBlockUntil = os.clock() + weapon.sprintToFireTime
+		end
+		wasSprinting = sprinting
 		if ammo.reloading and (Controller.isSprinting() or Controller.isSliding()) then
 			cancelReload()
 		end
