@@ -97,7 +97,7 @@ function Viewmodel.start(): Handle
 	local model = built.model
 	local muzzle = built.muzzle
 	local currentScale = WeaponViewConfig.Scale
-	model:ScaleTo(currentScale)
+	model:ScaleTo(model:GetScale() * currentScale)
 	local aimLocal: CFrame? = nil
 	if built.aimPoint then
 		aimLocal = model:GetPivot():ToObjectSpace(built.aimPoint.CFrame)
@@ -367,7 +367,7 @@ function Viewmodel.start(): Handle
 			local lateralLean = -state.lateral * 0.045
 
 			if WeaponViewConfig.Scale ~= currentScale then
-				model:ScaleTo(WeaponViewConfig.Scale / currentScale)
+				model:ScaleTo(model:GetScale() * (WeaponViewConfig.Scale / currentScale))
 				currentScale = WeaponViewConfig.Scale
 				if built.aimPoint then
 					aimLocal = model:GetPivot():ToObjectSpace(built.aimPoint.CFrame)
