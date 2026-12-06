@@ -109,24 +109,30 @@ local function onFireRequest(player: Player, payload: any)
 	shotState.lastTime = now
 
 	local ads = payload.ads == true
-	local adsSpreadMultiplier = if ads then feel.adsSpreadMultiplier else 1
-	local crouchScale = if payload.crouching == true then feel.crouchSpreadMultiplier else 1
-	local bloomScale = (if ads then feel.adsBloomMultiplier else 1) * crouchScale
-	local baseSpread = math.rad(weapon.spreadDeg) * adsSpreadMultiplier * crouchScale
-	local maxBloom = feel.maxBloom * bloomScale
-	local spread = baseSpread + math.min(maxBloom, shotState.bloom * bloomScale)
-	local rng = Random.new(payload.sequence * 7919 + player.UserId)
-	local right = aimDirection:Cross(Vector3.yAxis)
-	if right.Magnitude < 1e-4 then
-		right = aimDirection:Cross(Vector3.xAxis)
-	end
-	right = right.Unit
-	local up = right:Cross(aimDirection).Unit
-	local angle = rng:NextNumber(0, math.pi * 2)
-	local radius = spread * math.sqrt(rng:NextNumber(0, 1))
-	local direction = (aimDirection + right * math.cos(angle) * radius + up * math.sin(angle) * radius).Unit
+	local direction = aimDirection
+	if ads then
+		-- В ADS нет случайного конуса: пуля идёт ровно туда, куда смотрит
+		-- прицел с учётом паттерна отдачи. Разброс — только от бедра.
+		shotState.bloom = 0
+	else
+		local crouchScale = if payload.crouching == true then feel.crouchSpreadMultiplier else 1
+		local baseSpread = math.rad(weapon.spreadDeg) * crouchScale
+		local maxBloom = feel.maxBloom * crouchScale
+		local spread = baseSpread + math.min(maxBloom, shotState.bloom * crouchScale)
+		local rng = Random.new(payload.sequence * 7919 + player.UserId)
+		local right = aimDirection:Cross(Vector3.yAxis)
+		if right.Magnitude < 1e-4 then
+			right = aimDirection:Cross(Vector3.xAxis)
+		end
+		right = right.Unit
+		local up = right:Cross(aimDirection).Unit
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local radius = spread * math.sqrt(rng:NextNumber(0, 1))
+		direction = (aimDirection + right * math.cos(angle) * radius + up * math.sin(angle) * radius).Unit
 
-	shotState.bloom = math.min(feel.maxBloom, shotState.bloom + feel.bloomPerShot)
+		shotState.bloom = math.min(feel.maxBloom, shotState.bloom + feel.bloomPerShot)
+	end
+
 	shotStates[player] = shotState
 
 	local params = RaycastParams.new()
