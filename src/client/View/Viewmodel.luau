@@ -17,6 +17,7 @@ local Tuning = require(Movement:WaitForChild("Tuning"))
 local HeldWeapon = require(script.Parent:WaitForChild("HeldWeapon"))
 local WeaponViewConfig = require(script.Parent:WaitForChild("WeaponViewConfig"))
 local WeaponAnimations = require(script.Parent:WaitForChild("WeaponAnimations"))
+local Camos = require(Shared:WaitForChild("Weapons"):WaitForChild("Camos"))
 local GunTuner = require(script.Parent.Parent:WaitForChild("Debug"):WaitForChild("GunTuner"))
 
 export type Info = {
@@ -42,7 +43,7 @@ export type Handle = {
 	shake: (pitch: number, yaw: number, back: number) -> (),
 	playReload: (duration: number) -> (),
 	stopAction: () -> (),
-	toggleCamo: () -> (),
+	cycleCamo: () -> string?,
 }
 
 local Viewmodel = {}
@@ -92,29 +93,48 @@ function Viewmodel.start(): Handle
 			shake = function(_pitch: number, _yaw: number, _back: number) end,
 			playReload = function(_duration: number) end,
 			stopAction = function() end,
-			toggleCamo = function() end,
+			cycleCamo = function(): string?
+				return nil
+			end,
 		}
 	end
 
 	local model = built.model
 	local muzzle = built.muzzle
-	local camoSurfaces: { { surface: SurfaceAppearance, part: MeshPart } } = {}
+	local camoSurfaces: { { surface: SurfaceAppearance, part: MeshPart, folder: Folder } } = {}
 	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("SurfaceAppearance") and descendant.Parent and descendant.Parent:IsA("MeshPart") then
-			table.insert(camoSurfaces, { surface = descendant, part = descendant.Parent })
+		if descendant:IsA("MeshPart") then
+			local folder = descendant:FindFirstChild("Camos")
+			if folder and folder:IsA("Folder") then
+				for _, child in folder:GetChildren() do
+					if child:IsA("SurfaceAppearance") then
+						table.insert(camoSurfaces, { surface = child, part = descendant, folder = folder })
+					end
+				end
+			end
 		end
 	end
-	local camoStash = Instance.new("Folder")
-	camoStash.Name = "CamoStash"
-	camoStash.Parent = model
-	local camoEnabled = true
-	local function setCamo(enabled: boolean)
-		camoEnabled = enabled
+	local camoIndex = if WeaponViewConfig.CamoDefault then 1 else 0
+
+	local function setCamo(index: number)
 		for _, entry in camoSurfaces do
-			entry.surface.Parent = if enabled then entry.part else camoStash
+			entry.surface.Parent = entry.folder
+		end
+		if index <= 0 then
+			return
+		end
+		local camo = Camos[index]
+		if not camo then
+			return
+		end
+		for _, entry in camoSurfaces do
+			if entry.surface.Name == camo.surface then
+				entry.surface.Parent = entry.part
+			end
 		end
 	end
-	setCamo(WeaponViewConfig.CamoDefault)
+
+	setCamo(camoIndex)
 	local currentScale = WeaponViewConfig.Scale
 	model:ScaleTo(model:GetScale() * currentScale)
 	local aimLocal: CFrame? = nil
@@ -504,8 +524,16 @@ function Viewmodel.start(): Handle
 			startAction("reload", duration)
 		end,
 		stopAction = stopAction,
-		toggleCamo = function()
-			setCamo(not camoEnabled)
+		cycleCamo = function(): string?
+			camoIndex += 1
+			if camoIndex > #Camos then
+				camoIndex = 0
+			end
+			setCamo(camoIndex)
+			if camoIndex == 0 then
+				return "CAMO OFF"
+			end
+			return Camos[camoIndex].label
 		end,
 	}
 end

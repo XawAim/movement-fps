@@ -629,11 +629,12 @@ function Controller.stopAction()
 	end
 end
 
-function Controller.toggleCamo()
+function Controller.cycleCamo(): string?
 	local current = viewmodel
 	if current then
-		current.toggleCamo()
+		return current.cycleCamo()
 	end
+	return nil
 end
 
 function Controller.isSprinting(): boolean

@@ -313,6 +313,33 @@ function WeaponController.start()
 	end
 
 	renderAmmo()
+
+	local camoLabel = Instance.new("TextLabel")
+	camoLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	camoLabel.Position = UDim2.new(0.5, 0, 1, -150)
+	camoLabel.Size = UDim2.fromOffset(260, 28)
+	camoLabel.BackgroundColor3 = Color3.fromRGB(12, 13, 17)
+	camoLabel.BackgroundTransparency = 0.35
+	camoLabel.BorderSizePixel = 0
+	camoLabel.Font = Enum.Font.GothamBold
+	camoLabel.TextSize = 12
+	camoLabel.TextColor3 = Color3.fromRGB(240, 220, 160)
+	camoLabel.Visible = false
+	camoLabel.Parent = gui
+
+	local camoToken = 0
+	local function showCamoLabel(text: string)
+		camoToken += 1
+		local token = camoToken
+		camoLabel.Text = text
+		camoLabel.Visible = true
+		task.delay(1.2, function()
+			if token == camoToken then
+				camoLabel.Visible = false
+			end
+		end)
+	end
+
 	local hitToken = 0
 	local shotSound = Instance.new("Sound")
 	shotSound.SoundId = feel.shotSoundId
@@ -603,8 +630,11 @@ function WeaponController.start()
 			accumulator = 60 / weapon.rpm
 		elseif input.KeyCode == Enum.KeyCode.F7 then
 			clearPatternMarks()
-		elseif input.KeyCode == Enum.KeyCode.F9 then
-			Controller.toggleCamo()
+		elseif input.KeyCode == Enum.KeyCode.B then
+			local label = Controller.cycleCamo()
+			if label then
+				showCamoLabel(label)
+			end
 		elseif input.KeyCode == Enum.KeyCode.R then
 			requestReload()
 		end
