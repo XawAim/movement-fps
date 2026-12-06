@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Movement = Shared:WaitForChild("Movement")
+local Config = require(Shared:WaitForChild("Config"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Tuning = require(Movement:WaitForChild("Tuning"))
 local Motor = require(Movement:WaitForChild("Motor"))
@@ -51,6 +52,9 @@ local wasDiving = false
 local hudTimer = 0
 local jumpGrace = 0
 local accumulator = 0
+
+local softTarget: Vector3? = nil
+local softRemaining = 0
 
 local mantle: MantleState? = nil
 local mantleCooldown = 0
@@ -154,6 +158,8 @@ local function onCharacter(character: Model)
 	accumulator = 0
 	jumpGrace = 0
 	mantle = nil
+	softTarget = nil
+	softRemaining = 0
 	mantleCooldown = 0
 	clearPending()
 
@@ -381,6 +387,20 @@ local function step(dt: number)
 
 	currentBody:setOrientation(facingYaw)
 
+	-- Мягкая коррекция: плавно подтягиваем позицию к серверной.
+	if softTarget then
+		local target = softTarget
+		local remaining = math.max(softRemaining, 1e-3)
+		local alpha = math.clamp(dt / remaining, 0, 1)
+		local nextPosition = currentBody.root.Position:Lerp(target, alpha)
+		currentBody:setPosition(nextPosition, facingYaw)
+		softRemaining -= dt
+		if softRemaining <= 0 or (nextPosition - target).Magnitude < 0.05 then
+			softTarget = nil
+			softRemaining = 0
+		end
+	end
+
 	-- Гасим любой вертикальный bounce на земле. После прыжка/дайва даём
 	-- короткое окно, чтобы не занулить сам импульс.
 	jumpGrace = math.max(jumpGrace - dt, 0)
@@ -545,14 +565,22 @@ function Controller.applyCorrection(payload: any)
 		return
 	end
 
-	currentBody:setCFrame(CFrame.new(Vector3.new(x, y, z)) * CFrame.Angles(0, facingYaw, 0))
-	state.velocity = Vector3.zero
-	accumulator = 0
-	jumpGrace = 0
-	wasGrounded = false
-	lastGrounded = false
-	mantle = nil
-	clearPending()
+	local targetPosition = Vector3.new(x, y, z)
+	if payload.hard == true then
+		currentBody:setCFrame(CFrame.new(targetPosition) * CFrame.Angles(0, facingYaw, 0))
+		state.velocity = Vector3.zero
+		accumulator = 0
+		jumpGrace = 0
+		wasGrounded = false
+		lastGrounded = false
+		mantle = nil
+		softTarget = nil
+		softRemaining = 0
+		clearPending()
+	else
+		softTarget = targetPosition
+		softRemaining = Config.Network.CorrectionSmoothSeconds
+	end
 end
 
 function Controller.start()

@@ -28,6 +28,7 @@ export type Body = {
 	setVerticalVelocity: (self: Body, velocity: number) -> (),
 	setAirGravityScale: (self: Body, scale: number) -> (),
 	setCFrame: (self: Body, cframe: CFrame) -> (),
+	setPosition: (self: Body, position: Vector3, yaw: number) -> (),
 	setOrientation: (self: Body, yaw: number) -> (),
 	getVerticalVelocity: (self: Body) -> number,
 	getRootCFrame: (self: Body) -> CFrame,
@@ -216,6 +217,14 @@ function HumanoidBody:applyHorizontal(velocity: Vector3, preserveVertical: boole
 		local counter = Workspace.Gravity * (1 - self.airGravityScale)
 		self.airGravity.Force = Vector3.new(0, self.root.AssemblyMass * counter, 0)
 	end
+end
+
+-- Мягкая коррекция: двигаем позицию, не обнуляя скорость.
+function HumanoidBody:setPosition(position: Vector3, yaw: number)
+	local velocity = self.root.AssemblyLinearVelocity
+	self.root.CFrame = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
+	self.root.AssemblyLinearVelocity = velocity
+	self.root.AssemblyAngularVelocity = Vector3.zero
 end
 
 function HumanoidBody:setAirGravityScale(scale: number)

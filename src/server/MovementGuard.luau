@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Contracts = require(Shared:WaitForChild("Contracts"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -22,6 +23,8 @@ type Guard = {
 	violationScore: number,
 	windowStart: number,
 	windowDistance: number,
+	kickWindowStart: number,
+	kickCount: number,
 }
 
 local MovementGuard = {}
@@ -54,6 +57,8 @@ local function newGuard(): Guard
 		violationScore = 0,
 		windowStart = now,
 		windowDistance = 0,
+		kickWindowStart = now,
+		kickCount = 0,
 	}
 end
 
@@ -64,27 +69,44 @@ local function bindPlayer(player: Player)
 	end)
 end
 
-local function sendCorrection(player: Player, guard: Guard, reason: string)
+local function sendCorrection(player: Player, guard: Guard, reason: string, currentPosition: Vector3): boolean
 	local position = guard.lastValidPosition
 	if not position or not correctionRemote then
-		return
+		return false
 	end
 
 	local now = os.clock()
 	if now - guard.lastCorrectionTime < 0.5 then
-		return
+		return false
 	end
 
 	guard.lastCorrectionTime = now
 	guard.correctionSequence += 1
+	local hard = (currentPosition - position).Magnitude > Config.Network.MaxPositionErrorStuds
 	correctionRemote:FireClient(player, {
 		version = Contracts.VERSION,
 		sequence = guard.correctionSequence,
 		position = { x = position.X, y = position.Y, z = position.Z },
-		hard = true,
+		hard = hard,
 		reason = reason,
 	})
-	Logger.warn("MovementGuard", string.format("%s corrected: %s", player.Name, reason))
+	Logger.warn(
+		"MovementGuard",
+		string.format("%s corrected (%s, %s)", player.Name, reason, if hard then "hard" else "soft")
+	)
+
+	if now - guard.kickWindowStart > Config.Network.MovementViolationWindowSeconds then
+		guard.kickWindowStart = now
+		guard.kickCount = 0
+	end
+	guard.kickCount += 1
+	if guard.kickCount >= Config.Network.MovementKickViolations then
+		Logger.error("MovementGuard", string.format("%s kicked: repeated movement violations", player.Name))
+		guards[player] = nil
+		player:Kick("Movement validation failed")
+	end
+
+	return true
 end
 
 local function onSnapshot(player: Player, payload: any)
@@ -156,7 +178,7 @@ local function onSnapshot(player: Player, payload: any)
 
 	if reason then
 		guard.violationScore += 1
-		sendCorrection(player, guard, reason)
+		sendCorrection(player, guard, reason, position)
 		guard.lastTime = now
 		if guard.lastValidPosition then
 			guard.lastPosition = guard.lastValidPosition

@@ -16,6 +16,9 @@ local Config = {
 		ShotRatePerSecond = 20,
 		RemoteBurst = 30,
 		MaxPositionErrorStuds = 3,
+		CorrectionSmoothSeconds = 0.2,
+		MovementKickViolations = 12,
+		MovementViolationWindowSeconds = 10,
 	},
 
 	Match = {
@@ -48,7 +51,19 @@ function Config.validate(): (boolean, string?)
 	end
 
 	local network = Config.Network
-	for _, key in { "SnapshotHz", "DesignRttMs", "MaxRttMs", "MovementRatePerSecond", "ShotRatePerSecond" } do
+	for _, key in
+		{
+			"SnapshotHz",
+			"DesignRttMs",
+			"MaxRttMs",
+			"MovementRatePerSecond",
+			"ShotRatePerSecond",
+			"MaxPositionErrorStuds",
+			"CorrectionSmoothSeconds",
+			"MovementKickViolations",
+			"MovementViolationWindowSeconds",
+		}
+	do
 		if not isNumber(network[key]) or network[key] <= 0 then
 			return false, string.format("Config.Network.%s must be a positive number", key)
 		end
