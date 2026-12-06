@@ -177,7 +177,7 @@ function Viewmodel.start(): Handle
 		end
 		local center = (hand + shoulder) * 0.5
 		local length = (hand - shoulder).Magnitude
-		arm.Size = Vector3.new(0.28, 0.28, length)
+		arm.Size = Vector3.new(0.18, 0.18, length * 0.82)
 		-- Тонкая рука идёт от плеча к точке хвата на оружии.
 		arm.CFrame = CFrame.lookAt(center, hand)
 		arm.Name = name
@@ -195,10 +195,12 @@ function Viewmodel.start(): Handle
 		local rear = aimLocal.Position
 		local muzzleLocal = model:GetPivot():ToObjectSpace(built.muzzle.CFrame).Position
 		-- Правая — на заднюю рукоять, левая — на цевьё.
-		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(0.14, -0.32, 0)
-		local leftHand = rear:Lerp(muzzleLocal, 0.58) + Vector3.new(-0.12, -0.3, 0)
-		local rightShoulder = rear + Vector3.new(0.85, 0.02, 0.75)
-		local leftShoulder = rear + Vector3.new(-0.85, 0.02, 0.75)
+		-- Локальный X зеркалится из-за разворота оружия: правая рука
+		-- визуально справа идёт к задней рукояти, левая — к цевью.
+		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.14, -0.32, 0)
+		local leftHand = rear:Lerp(muzzleLocal, 0.58) + Vector3.new(0.12, -0.3, 0)
+		local rightShoulder = rear + Vector3.new(-0.72, 0.02, 0.68)
+		local leftShoulder = rear + Vector3.new(0.72, 0.02, 0.68)
 		makeArm("ViewmodelLeftArm", "Left Arm", leftHand, leftShoulder, avatarArmColor("LeftArmColor3"))
 		makeArm("ViewmodelRightArm", "Right Arm", rightHand, rightShoulder, avatarArmColor("RightArmColor3"))
 	end
@@ -539,6 +541,9 @@ function Viewmodel.start(): Handle
 					local alpha = if timeEnd > timeStart
 						then math.clamp((actionTime - timeStart) / (timeEnd - timeStart), 0, 1)
 						else 0
+					-- Сглаживаем вход/выход между ключами, чтобы магазин
+					-- и осмотр не дёргались на линейной интерполяции.
+					alpha = alpha * alpha * (3 - 2 * alpha)
 					local offsetA = previous[2] :: Vector3
 					local offsetB = nextKey[2] :: Vector3
 					local rotationA = previous[3] :: Vector3
