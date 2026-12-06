@@ -10,6 +10,13 @@ local FovConfig = require(script.Parent.Parent:WaitForChild("Camera"):WaitForChi
 local FovChanger = {}
 local started = false
 
+-- На macOS быстрый тряс мышью показывает увеличенный системный курсор.
+-- В игре держим курсор залоченным в центре, чтобы это не срабатывало.
+local function setCursorVisible(visible: boolean)
+	UserInputService.MouseIconEnabled = visible
+	UserInputService.MouseBehavior = if visible then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
+end
+
 local PANEL_BG = Color3.fromRGB(12, 13, 17)
 local TRACK_BG = Color3.fromRGB(38, 41, 48)
 local ACCENT = Color3.fromRGB(226, 98, 46)
@@ -29,7 +36,7 @@ function FovChanger.start()
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 5
 	gui.Enabled = false
-	UserInputService.MouseIconEnabled = false
+	setCursorVisible(false)
 
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0, 1)
@@ -210,13 +217,23 @@ function FovChanger.start()
 		local key = input.KeyCode
 		if key == Enum.KeyCode.F3 then
 			gui.Enabled = not gui.Enabled
-			UserInputService.MouseIconEnabled = gui.Enabled
+			setCursorVisible(gui.Enabled)
 		elseif key == Enum.KeyCode.Minus then
 			FovConfig.add(-FovConfig.Step)
 			update()
 		elseif key == Enum.KeyCode.Equals then
 			FovConfig.add(FovConfig.Step)
 			update()
+		end
+	end)
+
+	-- Чат и другие текстовые поля должны возвращать обычный курсор.
+	UserInputService.TextBoxFocused:Connect(function()
+		setCursorVisible(true)
+	end)
+	UserInputService.TextBoxFocusReleased:Connect(function()
+		if not gui.Enabled then
+			setCursorVisible(false)
 		end
 	end)
 
