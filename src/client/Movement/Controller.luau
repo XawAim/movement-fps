@@ -642,6 +642,12 @@ function Controller.isSprinting(): boolean
 	return Input.isSprinting() or state.tacSprintTime > 0
 end
 
+function Controller.suppressSprint()
+	Input.suppressSprint()
+	pendingTac = false
+	state.tacSprintTime = 0
+end
+
 function Controller.isSliding(): boolean
 	return state.sliding
 end

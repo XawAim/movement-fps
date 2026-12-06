@@ -25,6 +25,7 @@ local viewTogglePressed = false
 local hudTogglePressed = false
 local sprintLatched = false
 local sprintHeld = false
+local sprintSuppressed = false
 local autoTacSprint = true
 local lastSprintRelease = -math.huge
 
@@ -60,6 +61,7 @@ end
 UserInputService.InputEnded:Connect(function(input: InputObject)
 	if input.KeyCode == Enum.KeyCode.LeftShift then
 		sprintHeld = false
+		sprintSuppressed = false
 		lastSprintRelease = os.clock()
 	end
 end)
@@ -82,6 +84,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boo
 	elseif key == Enum.KeyCode.LeftShift then
 		local now = os.clock()
 		local speed = horizontalSpeed()
+		sprintSuppressed = false
 		if now - lastSprintRelease <= 0.35 or speed >= Tuning.SprintSpeed * 0.8 then
 			tacSprintPressed = true
 		end
@@ -175,7 +178,7 @@ function Input.getLocalMove(): Vector3
 end
 
 function Input.isSprinting(): boolean
-	if isTyping() then
+	if isTyping() or sprintSuppressed then
 		return false
 	end
 
@@ -202,6 +205,16 @@ function Input.isAutoTacSprint(): boolean
 end
 
 function Input.resetSprint()
+	sprintLatched = false
+	sprintHeld = false
+	sprintSuppressed = false
+	lastSprintRelease = -math.huge
+end
+
+-- Выстрел сбивает спринт/такспринт в обычный ран. Пока Shift не отпущен
+-- и не нажат заново, спринт не возвращается.
+function Input.suppressSprint()
+	sprintSuppressed = true
 	sprintLatched = false
 	sprintHeld = false
 	lastSprintRelease = -math.huge

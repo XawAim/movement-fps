@@ -520,6 +520,10 @@ function WeaponController.start()
 			return
 		end
 
+		if Controller.isSprinting() then
+			Controller.suppressSprint()
+		end
+
 		sequence += 1
 		local origin = camera.CFrame.Position
 		local direction = camera.CFrame.LookVector
