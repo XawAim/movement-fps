@@ -142,6 +142,7 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	local slideCooldown = math.max(state.slideCooldown - clampedDt, 0)
 	local proneTime = math.max(state.proneTime - clampedDt, 0)
 	local proneLock = math.max(state.proneLock - clampedDt, 0)
+	local diveRecovery = math.max(state.diveRecovery - clampedDt, 0)
 	local diveTime = state.diveTime
 	local diveCooldown = math.max(state.diveCooldown - clampedDt, 0)
 	local tacSprintCooldown = state.tacSprintCooldown
@@ -359,6 +360,7 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 		prone = true
 		proneTime = Tuning.ProneTime
 		proneLock = Tuning.DiveProneLock
+		diveRecovery = Tuning.DiveGetUpTime
 		diveCooldown = Tuning.DiveCooldown
 		flat = flat * 0.35
 		slideCooldown = math.max(slideCooldown, Tuning.SlideCooldown)
@@ -401,7 +403,8 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 
 	if not diving and not jump then
 		if prone then
-			local target = if direction.Magnitude > 0.01 then direction.Unit * Tuning.ProneSpeed else Vector3.zero
+			local proneSpeed = Tuning.ProneSpeed * (if diveRecovery > 0 then Tuning.DiveGetUpSpeedMultiplier else 1)
+			local target = if direction.Magnitude > 0.01 then direction.Unit * proneSpeed else Vector3.zero
 			flat = moveTowards(flat, target, Tuning.ProneFriction * clampedDt)
 		elseif not sliding then
 			if grounded then
@@ -414,6 +417,10 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 					targetSpeed = if tacSprintTime > 0 then Tuning.TacSprintSpeed else Tuning.SprintSpeed
 				else
 					targetSpeed = Tuning.WalkSpeed
+				end
+
+				if diveRecovery > 0 then
+					targetSpeed *= Tuning.DiveGetUpSpeedMultiplier
 				end
 
 				-- Направление всегда подхватывается сразу: никакого
