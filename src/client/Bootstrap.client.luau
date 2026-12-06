@@ -10,6 +10,7 @@ local Logger = require(Shared:WaitForChild("Logger"))
 
 local Controller = require(script.Parent.Movement.Controller)
 local FpsCounter = require(script.Parent.Debug.FpsCounter)
+local FovChanger = require(script.Parent.Debug.FovChanger)
 
 local configOk, configError = Config.validate()
 assert(configOk, "[Config] " .. tostring(configError))
@@ -18,5 +19,6 @@ Logger.info("Client", string.format("boot v%s (%s)", Config.Version, Config.Envi
 
 Controller.start()
 FpsCounter.start()
+FovChanger.start()
 
 Logger.info("Client", "ready")

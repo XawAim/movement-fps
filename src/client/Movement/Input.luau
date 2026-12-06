@@ -1,8 +1,8 @@
 --!strict
 -- Ввод. Пока минимальный набор без переназначения клавиш.
--- WASD, Shift — спринт (удержание), повторный Shift — тактический спринт,
--- Ctrl/C — присед и слайд, Space — прыжок, Z — дайв,
--- V — вид от первого/третьего лица, F2 — отладочная панель.
+-- WASD, Shift — спринт (залипает после отпускания), повторный Shift — тактический спринт,
+-- Ctrl/C — присед и слайд, X — лежание, Space — прыжок (и мантл у уступа),
+-- Z — дайв, V — вид, F2 — отладка, F3 — FOV, F5 — авто-тактический спринт.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,10 +19,13 @@ local player = Players.LocalPlayer
 local jumpPressed = false
 local slidePressed = false
 local divePressed = false
+local pronePressed = false
 local tacSprintPressed = false
 local viewTogglePressed = false
 local hudTogglePressed = false
+local sprintLatched = false
 local sprintHeld = false
+local autoTacSprint = true
 local lastSprintRelease = -math.huge
 
 -- В чате и текстовых полях клавиши не должны двигать персонажа.
@@ -38,6 +41,20 @@ local function horizontalSpeed(): number
 		return Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 	end
 	return 0
+end
+
+local function hasMoveInput(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.W)
+		or UserInputService:IsKeyDown(Enum.KeyCode.A)
+		or UserInputService:IsKeyDown(Enum.KeyCode.S)
+		or UserInputService:IsKeyDown(Enum.KeyCode.D)
+end
+
+local function isForwardOnly(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.W)
+		and not UserInputService:IsKeyDown(Enum.KeyCode.S)
+		and not UserInputService:IsKeyDown(Enum.KeyCode.A)
+		and not UserInputService:IsKeyDown(Enum.KeyCode.D)
 end
 
 UserInputService.InputEnded:Connect(function(input: InputObject)
@@ -60,6 +77,8 @@ UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boo
 		slidePressed = true
 	elseif key == Enum.KeyCode.Z then
 		divePressed = true
+	elseif key == Enum.KeyCode.X then
+		pronePressed = true
 	elseif key == Enum.KeyCode.LeftShift then
 		local now = os.clock()
 		local speed = horizontalSpeed()
@@ -67,6 +86,9 @@ UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boo
 			tacSprintPressed = true
 		end
 		sprintHeld = true
+		sprintLatched = true
+	elseif key == Enum.KeyCode.F5 then
+		autoTacSprint = not autoTacSprint
 	elseif key == Enum.KeyCode.V then
 		viewTogglePressed = true
 	elseif key == Enum.KeyCode.F2 then
@@ -123,12 +145,66 @@ function Input.getDirection(): Vector3
 	return direction
 end
 
+function Input.getLocalMove(): Vector3
+	if isTyping() then
+		return Vector3.zero
+	end
+
+	local forward = 0
+	local right = 0
+
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+		forward += 1
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+		forward -= 1
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+		right += 1
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+		right -= 1
+	end
+
+	if forward == 0 and right == 0 then
+		return Vector3.zero
+	end
+
+	-- Локальные оси клавиш: не зависят от поворота камеры.
+	return Vector3.new(right, 0, forward)
+end
+
 function Input.isSprinting(): boolean
 	if isTyping() then
 		return false
 	end
 
-	return sprintHeld
+	-- Пока Shift зажат, спринт не скидывается ни на стрейфе, ни назад.
+	if sprintHeld then
+		sprintLatched = true
+		return true
+	end
+
+	-- Shift отпущен: залипание остаётся только на бегу вперёд.
+	-- Любой стрейф/назад или полная остановка сбрасывает на обычный бег.
+	if sprintLatched and hasMoveInput() and not isForwardOnly() then
+		sprintLatched = false
+	end
+	if sprintLatched and not hasMoveInput() and horizontalSpeed() < 1 then
+		sprintLatched = false
+	end
+
+	return sprintLatched
+end
+
+function Input.isAutoTacSprint(): boolean
+	return autoTacSprint
+end
+
+function Input.resetSprint()
+	sprintLatched = false
+	sprintHeld = false
+	lastSprintRelease = -math.huge
 end
 
 function Input.isCrouching(): boolean
@@ -137,6 +213,15 @@ function Input.isCrouching(): boolean
 	end
 
 	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.C)
+end
+
+-- Держится ли прыжок. Нужно для автоматического мантла в полёте.
+function Input.isJumpHeld(): boolean
+	if isTyping() then
+		return false
+	end
+
+	return UserInputService:IsKeyDown(Enum.KeyCode.Space)
 end
 
 -- Дальше — разовые события: возвращают true один раз на нажатие.
@@ -163,6 +248,15 @@ end
 function Input.consumeDivePress(): boolean
 	if divePressed then
 		divePressed = false
+		return true
+	end
+
+	return false
+end
+
+function Input.consumeProneToggle(): boolean
+	if pronePressed then
+		pronePressed = false
 		return true
 	end
 

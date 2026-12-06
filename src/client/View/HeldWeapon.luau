@@ -165,6 +165,7 @@ function HeldWeapon.build(assetName: string?): Built?
 
 	model:ScaleTo(TARGET_LENGTH / longest)
 
+	print(string.format("[HeldWeapon] %s raw size=%s", template.Name, tostring(size)))
 	local bboxCF, bboxSize = model:GetBoundingBox()
 	if bboxSize.X > bboxSize.Z then
 		model:PivotTo(bboxCF * CFrame.Angles(0, math.rad(90), 0))
@@ -188,7 +189,15 @@ function HeldWeapon.build(assetName: string?): Built?
 	root.Parent = model
 	model.PrimaryPart = root
 
-	local _, finalSize = model:GetBoundingBox()
+	local finalCF, finalSize = model:GetBoundingBox()
+	print(
+		string.format(
+			"[HeldWeapon] %s final pos=%s size=%s",
+			template.Name,
+			tostring(finalCF.Position),
+			tostring(finalSize)
+		)
+	)
 	local muzzle = Instance.new("Part")
 	muzzle.Name = "MuzzlePoint"
 	muzzle.Size = Vector3.new(0.02, 0.02, 0.02)

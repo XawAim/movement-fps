@@ -27,7 +27,14 @@ local folder = Instance.new("Folder")
 folder.Name = "MovementGym"
 folder.Parent = Workspace
 
-local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?): Part
+local function part(
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	collide: boolean?
+): Part
 	local instance = Instance.new("Part")
 	instance.Name = name
 	instance.Size = size
@@ -35,7 +42,7 @@ local function part(name: string, size: Vector3, cframe: CFrame, color: Color3, 
 	instance.Color = color
 	instance.Material = material or Enum.Material.SmoothPlastic
 	instance.Anchored = true
-	instance.CanCollide = true
+	instance.CanCollide = if collide == nil then true else collide
 	instance.TopSurface = Enum.SurfaceType.Smooth
 	instance.BottomSurface = Enum.SurfaceType.Smooth
 	instance.Parent = folder
@@ -107,15 +114,16 @@ spawn.Neutral = true
 spawn.Enabled = true
 spawn.Parent = folder
 
-part("StartPad", Vector3.new(12, 0.1, 12), CFrame.new(0, 0.66, 4), ACCENT, Enum.Material.SmoothPlastic)
+part("StartPad", Vector3.new(12, 0.1, 12), CFrame.new(0, 0.66, 4), ACCENT, Enum.Material.SmoothPlastic, false)
 sign("MOVEMENT GYM", Vector3.new(0, 5, -2))
 sign("START", Vector3.new(0, 4, 4))
+sign("SHIFT  SPRINT\nSHIFT x2  TAC\nC  SLIDE\nZ  DIVE\nX  PRONE\nSPACE  JUMP / MANTLE", Vector3.new(-9, 5, 2))
 
 -- Прямая: метка каждые 10 студов, подпись каждые 50.
 for i = 1, 20 do
 	local z = -10 * i
 	local color = if i % 5 == 0 then ACCENT else MARK
-	part("Marker", Vector3.new(14, 0.06, 0.4), CFrame.new(0, 0.64, z), color)
+	part("Marker", Vector3.new(14, 0.06, 0.4), CFrame.new(0, 0.64, z), color, nil, false)
 
 	if i % 5 == 0 then
 		sign(tostring(i * 10), Vector3.new(11, 3, z))
@@ -127,24 +135,42 @@ for _, x in { 23.5, 36.5 } do
 	part("Rail", Vector3.new(0.4, 1.4, 70), CFrame.new(x, 1.1, -40), RAIL)
 end
 for i = 1, 6 do
-	part("SlideMarker", Vector3.new(10, 0.06, 0.4), CFrame.new(30, 0.64, -10 * i), MARK)
+	part("SlideMarker", Vector3.new(10, 0.06, 0.4), CFrame.new(30, 0.64, -10 * i), MARK, nil, false)
 end
 sign("SLIDE", Vector3.new(30, 3, -5))
 
 -- Полоса стрейфа.
 for i = 1, 6 do
-	part("StrafeMarker", Vector3.new(14, 0.06, 0.4), CFrame.new(-30, 0.64, -10 * i), MARK)
+	part("StrafeMarker", Vector3.new(14, 0.06, 0.4), CFrame.new(-30, 0.64, -10 * i), MARK, nil, false)
 end
 sign("STRAFE", Vector3.new(-30, 3, -5))
 
--- Прыжковая трасса: разгон, рамп, четыре платформы с разрывами 5 / 6.5 / 8.
+-- Мантл: три уступа разной высоты и низкий бортик под валт.
+local mantleX = 14
+local mantleZ = { -10, -18, -26 }
+local mantleHeights = { 2.2, 3.6, 5.2 }
+for index, height in mantleHeights do
+	local z = mantleZ[index]
+	part(
+		"MantleWall" .. index,
+		Vector3.new(10, height, 2.2),
+		CFrame.new(mantleX, 0.6 + height * 0.5, z),
+		PLATFORM,
+		Enum.Material.Slate
+	)
+end
+part("VaultBox", Vector3.new(8, 1.8, 3), CFrame.new(mantleX, 0.6 + 0.9, -4), ACCENT, Enum.Material.Slate)
+sign("MANTLE", Vector3.new(mantleX, 7, -10))
+sign("VAULT", Vector3.new(mantleX, 3.6, -1))
+
+-- Прыжковая трасса: разгон, рамп, четыре платформы с разрывами 7 / 9 / 11.
 ramp(0, -92, -108, 0.6, 6.6, 14)
 part("Jump1", Vector3.new(14, 1, 10), CFrame.new(0, 6, -115), PLATFORM)
-part("Jump2", Vector3.new(12, 1, 10), CFrame.new(0, 6, -130), PLATFORM)
-part("Jump3", Vector3.new(10, 1, 10), CFrame.new(0, 7, -141.5), PLATFORM)
-part("Jump4", Vector3.new(10, 1, 10), CFrame.new(0, 7, -154.5), PLATFORM)
+part("Jump2", Vector3.new(12, 1, 10), CFrame.new(0, 6, -132), PLATFORM)
+part("Jump3", Vector3.new(10, 1, 10), CFrame.new(0, 7, -151), PLATFORM)
+part("Jump4", Vector3.new(10, 1, 10), CFrame.new(0, 7, -172), PLATFORM)
 sign("JUMP", Vector3.new(11, 9, -115))
-sign("SLIDE JUMP", Vector3.new(11, 10, -154.5))
+sign("SLIDE JUMP", Vector3.new(11, 10, -172))
 
 -- Вышка для дайва.
 ramp(30, -110, -126, 0.6, 8.6, 8)

@@ -22,6 +22,8 @@ local currentDrop = 0
 local targetDrop = 0
 local currentRoll = 0
 local targetRoll = 0
+local currentShift = 0
+local targetShift = 0
 local impulse = 0
 local aiming = false
 local aimBlend = 0
@@ -43,13 +45,14 @@ function CameraFx.start(value: Player)
 
 		aimBlend = approach(aimBlend, if aiming then 1 else 0, Tuning.AimLerp, dt)
 		local fov = targetFov + (Tuning.AimFov - targetFov) * aimBlend
-		currentFov = approach(currentFov, fov, Tuning.FovLerp, dt)
+		currentFov = approach(currentFov, math.clamp(fov, 40, 120), Tuning.FovLerp, dt)
 		camera.FieldOfView = currentFov
 
 		impulse *= math.exp(-Tuning.CameraImpulseDecay * dt)
 
 		currentRoll = approach(currentRoll, targetRoll, Tuning.RollLerp, dt)
 		currentDrop = approach(currentDrop, targetDrop + impulse, Tuning.DropLerp, dt)
+		currentShift = approach(currentShift, targetShift, Tuning.DropLerp, dt)
 
 		if math.abs(currentRoll) > 1e-4 then
 			camera.CFrame = camera.CFrame * CFrame.Angles(0, 0, currentRoll)
@@ -58,7 +61,7 @@ function CameraFx.start(value: Player)
 		-- Смещение через Humanoid: стандартная камера сама обходит препятствия.
 		if humanoid then
 			local lateral = if thirdPerson then Tuning.ThirdPersonShoulderOffset else 0
-			humanoid.CameraOffset = Vector3.new(lateral, -currentDrop, 0)
+			humanoid.CameraOffset = Vector3.new(lateral + currentShift, -currentDrop, 0)
 		end
 	end)
 end
@@ -94,10 +97,11 @@ function CameraFx.isThirdPerson(): boolean
 	return thirdPerson
 end
 
-function CameraFx.setTarget(fov: number, drop: number, roll: number)
+function CameraFx.setTarget(fov: number, drop: number, roll: number, shift: number?)
 	targetFov = fov
 	targetDrop = drop
 	targetRoll = roll
+	targetShift = shift or 0
 end
 
 -- Разовый кик вниз: приземление, тяжёлый шаг.

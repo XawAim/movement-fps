@@ -1,5 +1,6 @@
 --!strict
--- Связывает ввод, мотор и тело. Один цикл на кадр.
+-- Связывает ввод, мотор и тело. Фиксированный шаг 60 Гц, мантл и камера.
+-- Все игровые числа — в Tuning, здесь только логика состояний.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,10 +19,23 @@ local Input = require(script.Parent.Input)
 
 local clientRoot = script.Parent.Parent
 local CameraFx = require(clientRoot:WaitForChild("Camera"):WaitForChild("CameraFx"))
+local FovConfig = require(clientRoot:WaitForChild("Camera"):WaitForChild("FovConfig"))
 local Hud = require(clientRoot:WaitForChild("Debug"):WaitForChild("Hud"))
 local Viewmodel = require(clientRoot:WaitForChild("View"):WaitForChild("Viewmodel"))
 
 local Controller = {}
+
+local STEP = 1 / 60
+local MAX_SUBSTEPS = 8
+
+type MantleState = {
+	fromCFrame: CFrame,
+	toCFrame: CFrame,
+	elapsed: number,
+	duration: number,
+	direction: Vector3,
+	yaw: number,
+}
 
 local player = Players.LocalPlayer
 local body: HumanoidBody.Body? = nil
@@ -32,8 +46,21 @@ local state: Motor.State = Motor.newState()
 local facingYaw = 0
 local thirdPerson = Tuning.DefaultThirdPerson
 local wasGrounded = true
+local wasDiving = false
 local hudTimer = 0
 local jumpGrace = 0
+local accumulator = 0
+
+local mantle: MantleState? = nil
+local mantleCooldown = 0
+
+-- Разовые нажатия ждут ближайшего фиксированного шага, чтобы не теряться
+-- на кадрах с высоким FPS.
+local pendingJump = false
+local pendingSlide = false
+local pendingDive = false
+local pendingProne = false
+local pendingTac = false
 
 local function yawOf(cframe: CFrame): number
 	local look = cframe.LookVector
@@ -65,8 +92,11 @@ local function lateralInput(direction: Vector3): number
 	return direction:Dot(flatRight.Unit)
 end
 
-local function describeState(current: Motor.State, grounded: boolean, sprinting: boolean): string
-	if current.proneTime > 0 then
+local function describeState(current: Motor.State, grounded: boolean, sprinting: boolean, mantling: boolean): string
+	if mantling then
+		return "MANTLE"
+	end
+	if current.prone then
 		return "PRONE"
 	end
 	if current.diving then
@@ -93,6 +123,14 @@ local function describeState(current: Motor.State, grounded: boolean, sprinting:
 	return "IDLE"
 end
 
+local function clearPending()
+	pendingJump = false
+	pendingSlide = false
+	pendingDive = false
+	pendingProne = false
+	pendingTac = false
+end
+
 local function applyView()
 	CameraFx.setThirdPerson(thirdPerson)
 
@@ -110,8 +148,99 @@ local function onCharacter(character: Model)
 	state = Motor.newState()
 	facingYaw = yawOf(newBody:getRootCFrame())
 	wasGrounded = true
+	wasDiving = false
+	accumulator = 0
+	jumpGrace = 0
+	mantle = nil
+	mantleCooldown = 0
+	clearPending()
 
 	CameraFx.setHumanoid(newBody.humanoid)
+end
+
+local function startMantle(currentBody: HumanoidBody.Body, data: HumanoidBody.Mantle, direction: Vector3)
+	local yaw = math.atan2(-direction.X, -direction.Z)
+	local duration =
+		math.clamp(Tuning.MantleMinDuration + data.height * 0.03, Tuning.MantleMinDuration, Tuning.MantleMaxDuration)
+
+	mantle = {
+		fromCFrame = currentBody:getRootCFrame(),
+		toCFrame = CFrame.new(data.targetCFrame.Position),
+		elapsed = 0,
+		duration = duration,
+		direction = direction,
+		yaw = yaw,
+	}
+
+	state.velocity = Vector3.zero
+	state.sliding = false
+	state.diving = false
+	state.prone = false
+	state.proneTime = 0
+	state.tacSprintTime = 0
+	state.jumpBuffer = 0
+	jumpGrace = 0
+	facingYaw = yaw
+	clearPending()
+	Input.resetSprint()
+
+	currentBody:applyHorizontal(Vector3.zero)
+	currentBody:setVerticalVelocity(0)
+end
+
+local function updateMantle(currentBody: HumanoidBody.Body, dt: number)
+	local current = mantle
+	if not current then
+		return
+	end
+
+	current.elapsed += dt
+	local alpha = math.clamp(current.elapsed / current.duration, 0, 1)
+	local ease = alpha * alpha * (3 - 2 * alpha)
+	local position = current.fromCFrame.Position:Lerp(current.toCFrame.Position, ease)
+	position += Vector3.new(0, math.sin(math.pi * alpha) * 0.55, 0)
+
+	currentBody:setCFrame(CFrame.new(position) * CFrame.Angles(0, current.yaw, 0))
+	facingYaw = current.yaw
+
+	if alpha >= 1 then
+		state.velocity = current.direction * (Tuning.SprintSpeed * Tuning.MantleForwardBoost)
+		mantle = nil
+		mantleCooldown = Tuning.MantleCooldown
+		jumpGrace = 0
+	end
+end
+
+-- Мантл по кнопке прыжка у уступа или автоматически, если игрок держит прыжок
+-- и летит в стену.
+local function tryMantle(
+	currentBody: HumanoidBody.Body,
+	direction: Vector3,
+	grounded: boolean,
+	jumpPressed: boolean
+): boolean
+	if mantle or mantleCooldown > 0 then
+		return false
+	end
+	if state.sliding or state.diving or state.prone then
+		return false
+	end
+	if direction.Magnitude < 0.1 then
+		return false
+	end
+
+	local shouldTry = jumpPressed or (not grounded and Input.isJumpHeld())
+	if not shouldTry then
+		return false
+	end
+
+	local data = currentBody:findMantle(direction)
+	if not data then
+		return false
+	end
+
+	startMantle(currentBody, data, direction)
+	return true
 end
 
 local function step(dt: number)
@@ -134,9 +263,26 @@ local function step(dt: number)
 		return
 	end
 
-	local direction = Input.getDirection()
-	local grounded = currentBody:isGrounded()
+	-- Нажатия копятся до ближайшего шага симуляции.
+	if Input.consumeJumpPress() then
+		pendingJump = true
+	end
+	if Input.consumeSlidePress() then
+		pendingSlide = true
+	end
+	if Input.consumeDivePress() then
+		pendingDive = true
+	end
+	if Input.consumeProneToggle() then
+		pendingProne = true
+	end
+	if Input.consumeTacSprint() then
+		pendingTac = true
+	end
 
+	local direction = Input.getDirection()
+	local localMove = Input.getLocalMove()
+	local grounded = currentBody:isGrounded()
 	local sprintForward = false
 	local currentCamera = Workspace.CurrentCamera
 	if currentCamera and direction.Magnitude > 0.01 then
@@ -147,74 +293,139 @@ local function step(dt: number)
 		end
 	end
 
-	local input: Motor.Input = {
-		direction = direction,
-		sprint = Input.isSprinting(),
-		sprintForward = sprintForward,
-		tacSprint = Input.consumeTacSprint(),
-		crouch = Input.isCrouching(),
-		slide = Input.consumeSlidePress(),
-		dive = Input.consumeDivePress(),
-		jump = Input.consumeJumpPress(),
-	}
+	mantleCooldown = math.max(mantleCooldown - dt, 0)
 
-	local result = Motor.step(state, input, { grounded = grounded }, dt)
-	state = result.state
+	-- Сразу после прыжка мотор ещё не должен считать игрока на земле,
+	-- иначе трение съедает моментум и slide-jump.
+	local motorGrounded = grounded and jumpGrace <= 0
 
-	currentBody:applyHorizontal(state.velocity)
+	local mantling = false
+	if mantle then
+		state.velocity = Vector3.zero
+		updateMantle(currentBody, dt)
+		mantling = true
+	elseif tryMantle(currentBody, direction, grounded, pendingJump) then
+		mantling = true
+		pendingJump = false
+	else
+		accumulator = math.min(accumulator + dt, STEP * MAX_SUBSTEPS)
+		local blocked = currentBody:isBlocked(state.velocity)
+		local steps = 0
 
-	if result.verticalImpulse > 0 then
-		currentBody:setVerticalVelocity(result.verticalImpulse)
+		while accumulator >= STEP and steps < MAX_SUBSTEPS do
+			local moveInput: Motor.Input = {
+				direction = direction,
+				localMove = localMove,
+				sprint = Input.isSprinting(),
+				sprintForward = sprintForward,
+				tacSprint = pendingTac,
+				autoTacSprint = Input.isAutoTacSprint(),
+				crouch = Input.isCrouching(),
+				prone = pendingProne,
+				slide = pendingSlide,
+				dive = pendingDive,
+				jump = pendingJump,
+			}
+
+			local result = Motor.step(
+				state,
+				moveInput,
+				{ grounded = motorGrounded, normal = currentBody.groundNormal, blocked = blocked },
+				STEP
+			)
+			state = result.state
+
+			if result.verticalImpulse > 0 then
+				currentBody:setVerticalVelocity(result.verticalImpulse)
+				jumpGrace = 0.15
+			end
+
+			accumulator -= STEP
+			steps += 1
+			pendingJump = false
+			pendingSlide = false
+			pendingDive = false
+			pendingProne = false
+			pendingTac = false
+		end
 	end
-
-	-- Держим тело вертикально всегда, а направление меняем только на земле.
-	if grounded and direction.Magnitude > 0.01 and not state.sliding and not state.diving then
-		local targetYaw = math.atan2(-direction.X, -direction.Z)
-		facingYaw = lerpAngle(facingYaw, targetYaw, 1 - math.exp(-16 * dt))
-	end
-
-	currentBody:setOrientation(facingYaw)
 
 	local vertical = currentBody:getVerticalVelocity()
 	local speed = horizontalSpeed(state.velocity)
 
+	-- На спуске гравитация чуть выше: низкий усталый прыжок не висит.
+	local gravityScale = if state.diving
+		then Tuning.DiveGravityScale
+		elseif vertical < -0.5 then Tuning.FallGravityScale
+		else Tuning.AirGravityScale
+	currentBody:setAirGravityScale(gravityScale)
+
+	if not mantling then
+		currentBody:applyHorizontal(state.velocity, jumpGrace > 0 or state.diving or state.airTime > 0.05)
+	end
+
+	-- Держим тело вертикально всегда, а направление меняем только на земле.
+	if
+		not mantling
+		and grounded
+		and direction.Magnitude > 0.01
+		and not state.sliding
+		and not state.diving
+		and not state.prone
+	then
+		local targetYaw = math.atan2(-direction.X, -direction.Z)
+		facingYaw = lerpAngle(facingYaw, targetYaw, 1 - math.exp(-18 * dt))
+	end
+
+	currentBody:setOrientation(facingYaw)
+
 	-- Гасим любой вертикальный bounce на земле. После прыжка/дайва даём
 	-- короткое окно, чтобы не занулить сам импульс.
-	if result.verticalImpulse > 0 then
-		jumpGrace = 0.15
-	end
 	jumpGrace = math.max(jumpGrace - dt, 0)
-
 	local canSnap = grounded
-		and result.verticalImpulse <= 0
+		and not mantling
 		and jumpGrace <= 0
 		and not state.diving
-		and not state.sliding
-	if canSnap and (not wasGrounded or vertical > 0.5) then
+		and currentBody.groundNormal.Y > 0.999
+	if canSnap then
+		-- На ровной земле вертикальная скорость всегда нулевая.
+		-- Иначе гравитация и коллизия дают микроподпрыгивания.
 		currentBody:setVerticalVelocity(0)
 	end
-	if grounded and not wasGrounded and vertical < -20 then
+
+	if not mantling and not wasDiving and grounded and not wasGrounded and vertical < -20 then
 		CameraFx.impulse(math.clamp(-vertical * Tuning.LandingKickScale, 0, Tuning.LandingKickMax))
 	end
 	wasGrounded = grounded
+
+	-- Отдельный удар камеры за приземление на пузо.
+	if wasDiving and not state.diving then
+		CameraFx.impulse(Tuning.DiveLandingKick)
+	end
+	wasDiving = state.diving
 
 	local currentAnimations = animations
 	if currentAnimations then
 		currentAnimations.update({
 			grounded = grounded,
 			speed = speed,
-			sliding = state.sliding or state.diving or state.proneTime > 0,
+			sliding = state.sliding or state.diving,
+			prone = state.prone,
+			mantling = mantling,
 			verticalVelocity = vertical,
 		})
 	end
 
-	-- Камера: FOV на разгон, просадка и наклон на слайде.
+	-- Камера: FOV на разгон, просадка и наклон под состояние.
 	local lateral = lateralInput(direction)
 	local fovAdd = 0
 	local drop = 0
 	local roll = -lateral * Tuning.StrafeRoll
 
-	if state.proneTime > 0 then
+	if mantling then
+		fovAdd = Tuning.MantleFovAdd
+		roll = 0
+	elseif state.prone then
 		drop = Tuning.ProneCameraDrop
 		roll = 0
 	elseif state.diving then
@@ -228,23 +439,34 @@ local function step(dt: number)
 	elseif state.crouching then
 		drop = Tuning.CrouchCameraDrop
 		roll = 0
-	elseif input.sprint and speed > Tuning.WalkSpeed + 0.5 then
-		fovAdd = if state.tacSprintTime > 0 then Tuning.TacSprintFovAdd else Tuning.SprintFovAdd
+	elseif not grounded then
+		fovAdd = Tuning.AirFovAdd
+	elseif Input.isSprinting() and speed > Tuning.WalkSpeed + 0.5 then
+		local topSpeed = if state.tacSprintTime > 0 then Tuning.TacSprintSpeed else Tuning.SprintSpeed
+		local baseAdd = if state.tacSprintTime > 0 then Tuning.TacSprintFovAdd else Tuning.SprintFovAdd
+		fovAdd = baseAdd * math.clamp(speed / topSpeed, 0.4, 1.1)
 	end
 
-	CameraFx.setTarget(Tuning.BaseFov + fovAdd, drop, roll)
+	local shift = lateral * Tuning.StrafeCameraShift
+	if state.sliding or state.diving or state.prone or mantling then
+		shift *= 0.5
+	end
+	CameraFx.setTarget(FovConfig.BaseFov + fovAdd, drop, roll, shift)
 
 	local currentViewmodel = viewmodel
 	if currentViewmodel then
 		currentViewmodel.setState({
 			speed = speed,
 			grounded = grounded,
-			sprinting = input.sprint,
+			sprinting = Input.isSprinting(),
+			tacSprint = state.tacSprintTime > 0,
 			sliding = state.sliding,
 			crouching = state.crouching,
 			diving = state.diving,
-			prone = state.proneTime > 0,
+			prone = state.prone,
+			mantling = mantling,
 			verticalVelocity = vertical,
+			lateral = lateral,
 		})
 	end
 
@@ -255,13 +477,15 @@ local function step(dt: number)
 			hudTimer = 0
 			currentHud.set(
 				string.format(
-					"%-10s %5.1f  %-6s  %s   tac %.1f  slide %.1f",
-					describeState(state, grounded, input.sprint),
+					"%-10s %5.1f  %-6s  %s   tac %.1f/%.1f  slide %.2f  auto %s",
+					describeState(state, grounded, Input.isSprinting(), mantling),
 					speed,
 					if grounded then "ground" else "air",
 					if thirdPerson then "3rd" else "1st",
+					state.tacSprintTime,
 					state.tacSprintCooldown,
-					state.slideCooldown
+					state.slideCooldown,
+					if Input.isAutoTacSprint() then "on" else "off"
 				)
 			)
 		end

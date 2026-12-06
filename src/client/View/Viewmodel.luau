@@ -1,6 +1,6 @@
 --!strict
 -- Оружие в руках от первого лица: модель, инерция, позы под движение.
--- Модель собирает WeaponModel, здесь — только анимация камеры/рук.
+-- Модель собирает HeldWeapon, здесь — только анимация камеры/рук.
 -- Живёт на клиенте, другие игроки его не видят.
 
 local Players = game:GetService("Players")
@@ -12,9 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Movement = Shared:WaitForChild("Movement")
 local Tuning = require(Movement:WaitForChild("Tuning"))
-local TestGuns = require(Shared:WaitForChild("Weapons"):WaitForChild("TestGuns"))
 local HeldWeapon = require(script.Parent:WaitForChild("HeldWeapon"))
-local WeaponModel = require(script.Parent:WaitForChild("WeaponModel"))
 local WeaponViewConfig = require(script.Parent:WaitForChild("WeaponViewConfig"))
 local WeaponAnimations = require(script.Parent:WaitForChild("WeaponAnimations"))
 local CameraFx = require(script.Parent.Parent:WaitForChild("Camera"):WaitForChild("CameraFx"))
@@ -24,11 +22,14 @@ export type Info = {
 	speed: number,
 	grounded: boolean,
 	sprinting: boolean,
+	tacSprint: boolean,
 	sliding: boolean,
 	crouching: boolean,
 	diving: boolean,
 	prone: boolean,
+	mantling: boolean,
 	verticalVelocity: number,
+	lateral: number,
 }
 
 export type Handle = {
@@ -45,14 +46,24 @@ local function configPose(): CFrame
 end
 
 function Viewmodel.start(): Handle
-	local built = HeldWeapon.build() or WeaponModel.buildSMG()
-	local model = built.model
-	local currentScale = 1
-
-	local weaponNames: { string } = {}
-	for _, gun in TestGuns do
-		table.insert(weaponNames, gun.asset)
+	local built = HeldWeapon.build()
+	if not built then
+		warn("[Viewmodel] HoneyBadger asset not found; weapon viewmodel disabled")
+		local placeholder = Instance.new("Part")
+		placeholder.Name = "MuzzlePoint"
+		placeholder.Transparency = 1
+		return {
+			setState = function() end,
+			setVisible = function() end,
+			getMuzzle = function(): BasePart
+				return placeholder
+			end,
+		}
 	end
+
+	local model = built.model
+	local muzzle = built.muzzle
+	local currentScale = 1
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
 	local tunerOk, tunerErr = pcall(GunTuner.start)
@@ -69,25 +80,34 @@ function Viewmodel.start(): Handle
 		speed = 0,
 		grounded = true,
 		sprinting = false,
+		tacSprint = false,
 		sliding = false,
 		crouching = false,
 		diving = false,
 		prone = false,
+		mantling = false,
 		verticalVelocity = 0,
+		lateral = 0,
 	}
 
-	local slidePose = CFrame.new(0, -0.045, 0.05) * CFrame.Angles(math.rad(2), 0, math.rad(12))
-	local sprintPose = CFrame.new(-0.02, 0.012, 0.02) * CFrame.Angles(math.rad(3), math.rad(-5), 0)
-	local crouchPose = CFrame.new(0, -0.03, 0.02) * CFrame.Angles(math.rad(2), 0, 0)
-	local divePose = CFrame.new(0, -0.09, 0.1) * CFrame.Angles(math.rad(-14), 0, math.rad(8))
+	local slidePose = CFrame.new(0, -0.055, 0.06) * CFrame.Angles(math.rad(2), 0, math.rad(14))
+	local sprintPose = CFrame.new(-0.035, 0.02, 0.03) * CFrame.Angles(math.rad(4), math.rad(-8), math.rad(2))
+	local tacSprintPose = CFrame.new(-0.015, 0.01, 0.02) * CFrame.Angles(math.rad(2), math.rad(-3), 0)
+	local crouchPose = CFrame.new(0, -0.035, 0.02) * CFrame.Angles(math.rad(2), 0, 0)
+	local divePose = CFrame.new(0, -0.14, 0.14) * CFrame.Angles(math.rad(-22), 0, math.rad(11))
+	local pronePose = CFrame.new(0, -0.11, 0.08) * CFrame.Angles(math.rad(-10), 0, 0)
+	local mantlePose = CFrame.new(0, -0.025, 0.06) * CFrame.Angles(math.rad(6), 0, 0)
 
 	local sway = CFrame.new()
 	local phase = 0
 	local landDip = 0
 	local slideBlend = 0
 	local sprintBlend = 0
+	local tacSprintBlend = 0
 	local crouchBlend = 0
 	local diveBlend = 0
+	local proneBlend = 0
+	local mantleBlend = 0
 	local wasGrounded = true
 	local visible = true
 	local player = Players.LocalPlayer
@@ -127,59 +147,6 @@ function Viewmodel.start(): Handle
 	weaponLabel.TextColor3 = Color3.fromRGB(225, 230, 238)
 	weaponLabel.Text = "HONEY BADGER"
 	weaponLabel.Parent = weaponGui
-
-	local function equipWeapon(assetName: string)
-		local nextBuilt = HeldWeapon.build(assetName)
-		if not nextBuilt then
-			warn("[Weapons] failed to build " .. assetName)
-			return
-		end
-		print("[Weapons] equip " .. assetName)
-		built.model:Destroy()
-		built = nextBuilt
-		model = nextBuilt.model
-		currentScale = 1
-		weaponLabel.Text = string.upper(string.gsub(assetName, "_", " "))
-		local currentCamera = Workspace.CurrentCamera
-		if currentCamera then
-			model.Parent = currentCamera
-		end
-	end
-
-	local weaponBar = Instance.new("Frame")
-	weaponBar.Name = "WeaponBar"
-	weaponBar.AnchorPoint = Vector2.new(0.5, 1)
-	weaponBar.Position = UDim2.new(0.5, 0, 1, -44)
-	weaponBar.Size = UDim2.fromOffset(760, 30)
-	weaponBar.BackgroundTransparency = 1
-	weaponBar.Parent = weaponGui
-
-	local weaponLayout = Instance.new("UIListLayout")
-	weaponLayout.FillDirection = Enum.FillDirection.Horizontal
-	weaponLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	weaponLayout.Padding = UDim.new(0, 4)
-	weaponLayout.Parent = weaponBar
-
-	for index, gun in TestGuns do
-		local button = Instance.new("TextButton")
-		button.Size = UDim2.fromOffset(64, 26)
-		button.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
-		button.BackgroundTransparency = 0.2
-		button.BorderSizePixel = 0
-		button.Font = Enum.Font.GothamMedium
-		button.TextSize = 11
-		button.TextColor3 = Color3.fromRGB(225, 230, 238)
-		button.Text = string.format("%d %s", if index == 10 then 0 else index, gun.display)
-		button.Parent = weaponBar
-
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 5)
-		corner.Parent = button
-
-		button.Activated:Connect(function()
-			equipWeapon(gun.asset)
-		end)
-	end
 
 	local actionGui = Instance.new("ScreenGui")
 	actionGui.Name = "WeaponActions"
@@ -237,14 +204,7 @@ function Viewmodel.start(): Handle
 		if UserInputService:GetFocusedTextBox() then
 			return
 		end
-		local number = if input.KeyCode.Value >= Enum.KeyCode.One.Value
-				and input.KeyCode.Value <= Enum.KeyCode.Nine.Value
-			then input.KeyCode.Value - Enum.KeyCode.One.Value + 1
-			elseif input.KeyCode == Enum.KeyCode.Zero then 10
-			else 0
-		if number > 0 and weaponNames[number] then
-			equipWeapon(weaponNames[number])
-		elseif input.KeyCode == Enum.KeyCode.R then
+		if input.KeyCode == Enum.KeyCode.R then
 			startAction("reload")
 		elseif input.KeyCode == Enum.KeyCode.F then
 			startAction("inspect")
@@ -317,23 +277,28 @@ function Viewmodel.start(): Handle
 			-- Покачивание от мыши.
 			local delta = UserInputService:GetMouseDelta()
 			local targetSway = CFrame.Angles(
-				math.clamp(-delta.Y * 0.0016, -0.07, 0.07),
-				math.clamp(-delta.X * 0.0016, -0.07, 0.07),
-				math.clamp(-delta.X * 0.0011, -0.06, 0.06)
+				math.clamp(-delta.Y * 0.002, -0.09, 0.09),
+				math.clamp(-delta.X * 0.002, -0.09, 0.09),
+				math.clamp(-delta.X * 0.0014, -0.07, 0.07)
 			)
 			sway = sway:Lerp(targetSway, 1 - math.exp(-14 * dt))
 
 			-- Плавные переходы поз.
-			slideBlend += ((if state.sliding then 1 else 0) - slideBlend) * (1 - math.exp(-10 * dt))
-			local sprintTarget = if state.sprinting
-					and state.grounded
-					and not state.sliding
-					and not state.prone
-				then 1
-				else 0
-			sprintBlend += (sprintTarget - sprintBlend) * (1 - math.exp(-8 * dt))
+			local groundedSprint = state.grounded
+				and state.sprinting
+				and not state.sliding
+				and not state.prone
+				and not state.mantling
+
+			slideBlend += ((if state.sliding then 1 else 0) - slideBlend) * (1 - math.exp(-12 * dt))
+			sprintBlend += ((if groundedSprint then 1 else 0) - sprintBlend) * (1 - math.exp(-9 * dt))
+			tacSprintBlend += ((if groundedSprint and state.tacSprint then 1 else 0) - tacSprintBlend) * (1 - math.exp(
+				-9 * dt
+			))
 			crouchBlend += ((if state.crouching then 1 else 0) - crouchBlend) * (1 - math.exp(-9 * dt))
-			diveBlend += ((if state.diving or state.prone then 1 else 0) - diveBlend) * (1 - math.exp(-9 * dt))
+			diveBlend += ((if state.diving then 1 else 0) - diveBlend) * (1 - math.exp(-10 * dt))
+			proneBlend += ((if state.prone then 1 else 0) - proneBlend) * (1 - math.exp(-10 * dt))
+			mantleBlend += ((if state.mantling then 1 else 0) - mantleBlend) * (1 - math.exp(-12 * dt))
 
 			-- Просадка при приземлении.
 			if state.grounded and not wasGrounded then
@@ -344,14 +309,16 @@ function Viewmodel.start(): Handle
 				)
 			end
 			wasGrounded = state.grounded
-			landDip += (0 - landDip) * (1 - math.exp(-12 * dt))
+			landDip += (0 - landDip) * (1 - math.exp(-14 * dt))
 
 			-- Покачивание при беге.
-			local speedFactor = math.clamp(state.speed / Tuning.WalkSpeed, 0, 1.6)
-			phase += dt * (if state.grounded then 5 + state.speed * 0.45 else 2)
+			local speedFactor = math.clamp(state.speed / Tuning.SprintSpeed, 0, 1.25)
+			phase += dt * (if state.grounded then 6 + state.speed * 0.4 else 2.5)
 
-			local bobX = math.cos(phase) * 0.006 * speedFactor
+			local bobX = math.cos(phase) * 0.007 * speedFactor
 			local bobY = math.sin(phase * 2) * 0.004 * speedFactor
+			local airTilt = math.clamp(-state.verticalVelocity * 0.0018, -0.09, 0.09)
+			local lateralLean = -state.lateral * 0.045
 
 			if WeaponViewConfig.Scale ~= currentScale then
 				model:ScaleTo(WeaponViewConfig.Scale / currentScale)
@@ -399,11 +366,17 @@ function Viewmodel.start(): Handle
 					WeaponViewConfig.AimRotation.Z
 				)
 
-			local pose = configPose() * sway * CFrame.new(bobX, bobY + landDip, 0)
+			local pose = configPose()
+				* sway
+				* CFrame.new(bobX + state.lateral * 0.008, bobY + landDip, 0)
+				* CFrame.Angles(airTilt, 0, lateralLean)
 			pose = pose * CFrame.new():Lerp(slidePose, slideBlend)
 			pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend)
+			pose = pose * CFrame.new():Lerp(tacSprintPose, tacSprintBlend)
 			pose = pose * CFrame.new():Lerp(crouchPose, crouchBlend)
 			pose = pose * CFrame.new():Lerp(divePose, diveBlend)
+			pose = pose * CFrame.new():Lerp(pronePose, proneBlend)
+			pose = pose * CFrame.new():Lerp(mantlePose, mantleBlend)
 			pose = pose * CFrame.new():Lerp(aimPose, aimBlend)
 			pose = pose * actionPose
 
@@ -428,7 +401,7 @@ function Viewmodel.start(): Handle
 			hideCharacter(value)
 		end,
 		getMuzzle = function(): BasePart
-			return built.muzzle
+			return muzzle
 		end,
 	}
 end

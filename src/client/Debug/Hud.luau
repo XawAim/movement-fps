@@ -42,14 +42,14 @@ function Hud.start(): Handle
 	panel.BackgroundTransparency = 0.35
 	panel.BorderSizePixel = 0
 	panel.Position = UDim2.fromOffset(16, 104)
-	panel.Size = UDim2.fromOffset(430, 74)
+	panel.Size = UDim2.fromOffset(540, 74)
 	panel.Parent = gui
 
 	local stats = makeLabel(panel, UDim2.fromOffset(12, 8), UDim2.new(1, -24, 0, 26), 16)
 	local hint = makeLabel(panel, UDim2.fromOffset(12, 38), UDim2.new(1, -24, 0, 30), 13)
 	hint.TextColor3 = Color3.fromRGB(160, 163, 172)
 	hint.Text =
-		"WASD / Hold Shift sprint / double Shift tac 4s / C slide · crouch / Z dive / Space jump\nV dev camera / F2 panel"
+		"WASD / Shift sprint (hold any dir, release sticky forward) / F5 auto tac / double Shift manual tac\nC slide / X prone / Z dive / Space jump + mantle / F3 FOV / F2 panel"
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
