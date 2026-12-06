@@ -178,6 +178,7 @@ function Viewmodel.start(): Handle
 	local mantlePose = CFrame.new(0, -0.025, 0.06) * CFrame.Angles(math.rad(6), 0, 0)
 
 	local sway = CFrame.new()
+	local lateralSmooth = 0
 	local phase = 0
 	local landDip = 0
 	local kick = 0
@@ -412,7 +413,8 @@ function Viewmodel.start(): Handle
 			local bobX = math.cos(phase) * 0.007 * speedFactor
 			local bobY = math.sin(phase * 2) * 0.004 * speedFactor
 			local airTilt = math.clamp(-state.verticalVelocity * 0.0018, -0.09, 0.09)
-			local lateralLean = -state.lateral * 0.045
+			lateralSmooth += (state.lateral - lateralSmooth) * (1 - math.exp(-Tuning.ViewmodelStrafeLerp * dt))
+			local lateralLean = -lateralSmooth * Tuning.ViewmodelStrafeRoll
 
 			if WeaponViewConfig.Scale ~= currentScale then
 				model:ScaleTo(model:GetScale() * (WeaponViewConfig.Scale / currentScale))
@@ -484,7 +486,11 @@ function Viewmodel.start(): Handle
 			local kickPose = CFrame.new(0, 0, kick + shakeBack) * CFrame.Angles(-kick * 1.2 + shakePitch, shakeYaw, 0)
 			local pose = configPose()
 				* sway
-				* CFrame.new(bobX * bobScale + state.lateral * 0.008 * moveScale, bobY * bobScale + landDip, 0)
+				* CFrame.new(
+					bobX * bobScale + lateralSmooth * Tuning.ViewmodelStrafePosition * moveScale,
+					bobY * bobScale + landDip,
+					0
+				)
 				* CFrame.Angles(airTilt * tiltScale, 0, lateralLean * tiltScale)
 				* kickPose
 			pose = pose * CFrame.new():Lerp(slidePose, slideBlend * moveScale)

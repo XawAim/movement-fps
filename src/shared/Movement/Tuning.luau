@@ -108,6 +108,10 @@ local Tuning = {
 	SlideRoll = math.rad(9),
 	StrafeRoll = math.rad(4),
 	StrafeCameraShift = 0.15,
+	-- Сглаживание наклона viewmodel при стрейфе.
+	ViewmodelStrafeLerp = 6.5,
+	ViewmodelStrafeRoll = 0.045,
+	ViewmodelStrafePosition = 0.008,
 	AimFov = 55,
 	-- 95% вскидки за ~0.29 с (ARX ADS).
 	AimLerp = 10.34,
