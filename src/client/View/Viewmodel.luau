@@ -1,231 +1,549 @@
 --!strict
--- Оружие в руках от первого лица.
--- Собрано из простых деталей, без внешних ассетов: серый прототип,
--- но с прикладом, магазином, прицелом и руками. Живёт только на клиенте,
--- другие игроки его не видят и оно ни с чем не сталкивается.
+-- Оружие в руках от первого лица: модель, инерция, позы под движение.
+-- Модель собирает HeldWeapon, здесь — только анимация камеры/рук.
+-- Живёт на клиенте, другие игроки его не видят.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Movement = Shared:WaitForChild("Movement")
+
 local Tuning = require(Movement:WaitForChild("Tuning"))
+local HeldWeapon = require(script.Parent:WaitForChild("HeldWeapon"))
+local WeaponViewConfig = require(script.Parent:WaitForChild("WeaponViewConfig"))
+local WeaponAnimations = require(script.Parent:WaitForChild("WeaponAnimations"))
+local Camos = require(Shared:WaitForChild("Weapons"):WaitForChild("Camos"))
+local GunTuner = require(script.Parent.Parent:WaitForChild("Debug"):WaitForChild("GunTuner"))
 
 export type Info = {
 	speed: number,
 	grounded: boolean,
 	sprinting: boolean,
+	tacSprint: boolean,
 	sliding: boolean,
+	crouching: boolean,
+	diving: boolean,
+	prone: boolean,
+	mantling: boolean,
 	verticalVelocity: number,
+	lateral: number,
 }
 
 export type Handle = {
 	setState: (info: Info) -> (),
+	setVisible: (visible: boolean) -> (),
+	setAiming: (value: boolean) -> (),
+	setAdsTime: (seconds: number) -> (),
+	getMuzzle: () -> BasePart,
+	kick: (amount: number) -> (),
+	shake: (pitch: number, yaw: number, back: number) -> (),
+	playReload: (duration: number) -> (),
+	stopAction: () -> (),
+	cycleCamo: () -> string?,
 }
 
 local Viewmodel = {}
 
-local METAL = Color3.fromRGB(44, 45, 50)
-local POLYMER = Color3.fromRGB(66, 68, 74)
-local DARK = Color3.fromRGB(24, 25, 28)
-local ACCENT = Color3.fromRGB(214, 84, 38)
-local GLOVE = Color3.fromRGB(32, 32, 36)
-local LENS = Color3.fromRGB(110, 225, 255)
-
-local function makePart(
-	model: Model,
-	name: string,
-	size: Vector3,
-	cframe: CFrame,
-	color: Color3,
-	material: Enum.Material?
-): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.CFrame = cframe
-	part.Color = color
-	part.Material = material or Enum.Material.SmoothPlastic
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = model
-
-	return part
-end
-
-local function at(position: Vector3, rotation: Vector3?): CFrame
-	local cframe = CFrame.new(position)
-	if rotation then
-		cframe = cframe * CFrame.Angles(rotation.X, rotation.Y, rotation.Z)
-	end
-
-	return cframe
-end
-
-local function build(): (Model, BasePart)
-	local model = Instance.new("Model")
-	model.Name = "ViewModel"
-
-	-- Ствол смотрит в -Z, вправо +X, вверх +Y.
-	local receiver =
-		makePart(model, "Receiver", Vector3.new(0.17, 0.21, 0.66), at(Vector3.new(0, 0, 0)), METAL, Enum.Material.Metal)
-
-	makePart(model, "Rail", Vector3.new(0.09, 0.03, 0.52), at(Vector3.new(0, 0.115, -0.03)), DARK)
-	makePart(model, "Handguard", Vector3.new(0.14, 0.15, 0.36), at(Vector3.new(0, 0.005, -0.46)), POLYMER)
-	makePart(model, "Barrel", Vector3.new(0.06, 0.06, 0.4), at(Vector3.new(0, 0.02, -0.78)), METAL, Enum.Material.Metal)
-	makePart(
-		model,
-		"Muzzle",
-		Vector3.new(0.085, 0.085, 0.07),
-		at(Vector3.new(0, 0.02, -0.99)),
-		DARK,
-		Enum.Material.Metal
-	)
-	makePart(
-		model,
-		"Magazine",
-		Vector3.new(0.1, 0.3, 0.16),
-		at(Vector3.new(0, -0.235, -0.02), Vector3.new(math.rad(14), 0, 0)),
-		POLYMER
-	)
-	makePart(
-		model,
-		"Grip",
-		Vector3.new(0.09, 0.21, 0.13),
-		at(Vector3.new(0, -0.185, 0.22), Vector3.new(math.rad(-18), 0, 0)),
-		POLYMER
-	)
-	makePart(model, "Stock", Vector3.new(0.09, 0.13, 0.26), at(Vector3.new(0, -0.005, 0.4)), METAL, Enum.Material.Metal)
-	makePart(model, "Accent", Vector3.new(0.178, 0.03, 0.12), at(Vector3.new(0, -0.02, 0.14)), ACCENT)
-	makePart(model, "SightBase", Vector3.new(0.06, 0.03, 0.16), at(Vector3.new(0, 0.135, -0.08)), DARK)
-	makePart(
-		model,
-		"SightBody",
-		Vector3.new(0.085, 0.09, 0.12),
-		at(Vector3.new(0, 0.185, -0.08)),
-		DARK,
-		Enum.Material.Metal
-	)
-
-	local lens = makePart(
-		model,
-		"SightLens",
-		Vector3.new(0.05, 0.05, 0.012),
-		at(Vector3.new(0, 0.185, -0.142)),
-		LENS,
-		Enum.Material.Neon
-	)
-	lens.Transparency = 0.25
-
-	-- Руки: тёмные перчатки, чтобы прототип не выглядел голым.
-	makePart(
-		model,
-		"RightHand",
-		Vector3.new(0.11, 0.14, 0.13),
-		at(Vector3.new(0.015, -0.21, 0.24), Vector3.new(math.rad(-18), 0, 0)),
-		GLOVE
-	)
-	makePart(
-		model,
-		"RightArm",
-		Vector3.new(0.12, 0.12, 0.4),
-		at(Vector3.new(0.1, -0.38, 0.4), Vector3.new(math.rad(-18), math.rad(10), 0)),
-		GLOVE
-	)
-	makePart(model, "LeftHand", Vector3.new(0.11, 0.11, 0.15), at(Vector3.new(-0.015, -0.07, -0.46)), GLOVE)
-	makePart(
-		model,
-		"LeftArm",
-		Vector3.new(0.12, 0.12, 0.52),
-		at(Vector3.new(-0.17, -0.3, -0.1), Vector3.new(math.rad(-28), math.rad(-16), 0)),
-		GLOVE
-	)
-
-	model.PrimaryPart = receiver
-
-	return model, receiver
+local function configPose(): CFrame
+	local config = WeaponViewConfig
+	return CFrame.new(config.Offset) * CFrame.Angles(config.Rotation.X, config.Rotation.Y, config.Rotation.Z)
 end
 
 function Viewmodel.start(): Handle
+	if Config.Environment == "dev" then
+		local c = WeaponViewConfig
+		print(
+			string.format(
+				"[Viewmodel] scale %.2f | hip %.3f/%.3f/%.3f rot %.1f/%.1f/%.1f | ADS %.3f/%.3f/%.3f rot %.1f/%.1f/%.1f",
+				c.Scale,
+				c.Offset.X,
+				c.Offset.Y,
+				c.Offset.Z,
+				math.deg(c.Rotation.X),
+				math.deg(c.Rotation.Y),
+				math.deg(c.Rotation.Z),
+				c.AimOffset.X,
+				c.AimOffset.Y,
+				c.AimOffset.Z,
+				math.deg(c.AimRotation.X),
+				math.deg(c.AimRotation.Y),
+				math.deg(c.AimRotation.Z)
+			)
+		)
+	end
+
+	local built = HeldWeapon.build("BerettaARX")
+	if not built then
+		warn("[Viewmodel] BerettaARX asset not found; weapon viewmodel disabled")
+		local placeholder = Instance.new("Part")
+		placeholder.Name = "MuzzlePoint"
+		placeholder.Transparency = 1
+		return {
+			setState = function() end,
+			setVisible = function() end,
+			setAiming = function(_value: boolean) end,
+			setAdsTime = function(_seconds: number) end,
+			getMuzzle = function(): BasePart
+				return placeholder
+			end,
+			kick = function(_amount: number) end,
+			shake = function(_pitch: number, _yaw: number, _back: number) end,
+			playReload = function(_duration: number) end,
+			stopAction = function() end,
+			cycleCamo = function(): string?
+				return nil
+			end,
+		}
+	end
+
+	local model = built.model
+	local muzzle = built.muzzle
+	local camoSurfaces: { { surface: SurfaceAppearance, part: MeshPart, folder: Folder } } = {}
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("MeshPart") then
+			local folder = descendant:FindFirstChild("Camos")
+			if folder and folder:IsA("Folder") then
+				for _, child in folder:GetChildren() do
+					if child:IsA("SurfaceAppearance") then
+						table.insert(camoSurfaces, { surface = child, part = descendant, folder = folder })
+					end
+				end
+			end
+		end
+	end
+	local camoIndex = if WeaponViewConfig.CamoDefault then 1 else 0
+
+	local function setCamo(index: number)
+		for _, entry in camoSurfaces do
+			entry.surface.Parent = entry.folder
+		end
+		if index <= 0 then
+			return
+		end
+		local camo = Camos[index]
+		if not camo then
+			return
+		end
+		for _, entry in camoSurfaces do
+			if entry.surface.Name == camo.surface then
+				entry.surface.Parent = entry.part
+			end
+		end
+	end
+
+	setCamo(camoIndex)
+	local currentScale = WeaponViewConfig.Scale
+	model:ScaleTo(model:GetScale() * currentScale)
+	local aimLocal: CFrame? = nil
+	if built.aimPoint then
+		aimLocal = model:GetPivot():ToObjectSpace(built.aimPoint.CFrame)
+	end
+
+	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
+	local tunerOk, tunerErr = pcall(GunTuner.start)
+	if not tunerOk then
+		warn("[Viewmodel] GunTuner failed: " .. tostring(tunerErr))
+	end
+
 	local camera = Workspace.CurrentCamera
-	local model = build()
-	model.Parent = camera
+	if camera then
+		model.Parent = camera
+	end
 
 	local state: Info = {
 		speed = 0,
 		grounded = true,
 		sprinting = false,
+		tacSprint = false,
 		sliding = false,
+		crouching = false,
+		diving = false,
+		prone = false,
+		mantling = false,
 		verticalVelocity = 0,
+		lateral = 0,
 	}
 
-	-- Базовое положение в пространстве камеры: чуть справа и ниже центра.
-	local base = CFrame.new(0.38, -0.34, -1.15) * CFrame.Angles(0, math.rad(3), 0)
-	local slidePose = CFrame.new(0, -0.045, 0.05) * CFrame.Angles(math.rad(2), 0, math.rad(12))
-	local sprintPose = CFrame.new(-0.02, 0.012, 0.02) * CFrame.Angles(math.rad(3), math.rad(-5), 0)
+	local slidePose = CFrame.new(0, -0.055, 0.06) * CFrame.Angles(math.rad(2), 0, math.rad(14))
+	local sprintPose = CFrame.new(-0.035, 0.02, 0.03) * CFrame.Angles(math.rad(4), math.rad(-8), math.rad(2))
+	local tacSprintPose = CFrame.new(-0.015, 0.01, 0.02) * CFrame.Angles(math.rad(2), math.rad(-3), 0)
+	local crouchPose = CFrame.new(0, -0.035, 0.02) * CFrame.Angles(math.rad(2), 0, 0)
+	local divePose = CFrame.new(0, -0.14, 0.14) * CFrame.Angles(math.rad(-22), 0, math.rad(11))
+	local pronePose = CFrame.new(0, -0.11, 0.08) * CFrame.Angles(math.rad(-10), 0, 0)
+	local mantlePose = CFrame.new(0, -0.025, 0.06) * CFrame.Angles(math.rad(6), 0, 0)
 
 	local sway = CFrame.new()
 	local phase = 0
 	local landDip = 0
+	local kick = 0
+	local shakePitch = 0
+	local shakeYaw = 0
+	local shakeBack = 0
 	local slideBlend = 0
 	local sprintBlend = 0
+	local tacSprintBlend = 0
+	local crouchBlend = 0
+	local diveBlend = 0
+	local proneBlend = 0
+	local mantleBlend = 0
 	local wasGrounded = true
+	local visible = true
+	local player = Players.LocalPlayer
 
-	RunService:BindToRenderStep("Viewmodel", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
-		local currentCamera = Workspace.CurrentCamera
-		if not currentCamera then
+	-- Простое оружие-действие: перезарядка и осмотр.
+	local actionKind: string? = nil
+	local aimBlend = 0
+	local actionTime = 0
+	local actionSpeed = 1
+
+	local function startAction(kind: string, duration: number?)
+		local clip = WeaponAnimations[kind]
+		if not clip then
 			return
 		end
+		actionKind = kind
+		actionTime = 0
+		actionSpeed = if duration and duration > 0 then clip.duration / duration else 1
+	end
 
-		if model.Parent ~= currentCamera then
-			model.Parent = currentCamera
+	local function stopAction()
+		actionKind = nil
+		actionTime = 0
+		actionSpeed = 1
+	end
+
+	local aiming = false
+	local adsLerp = Tuning.AimLerp
+
+	local function setAiming(value: boolean)
+		aiming = value
+	end
+
+	local function setAdsTime(seconds: number)
+		if seconds > 0 then
+			adsLerp = -math.log(0.05) / seconds
 		end
+	end
 
-		-- Покачивание от мыши.
-		local delta = UserInputService:GetMouseDelta()
-		local targetSway = CFrame.Angles(
-			math.clamp(-delta.Y * 0.0016, -0.07, 0.07),
-			math.clamp(-delta.X * 0.0016, -0.07, 0.07),
-			math.clamp(-delta.X * 0.0011, -0.06, 0.06)
-		)
-		sway = sway:Lerp(targetSway, 1 - math.exp(-14 * dt))
+	local playerGui = player:WaitForChild("PlayerGui")
+	local weaponGui = Instance.new("ScreenGui")
+	weaponGui.Name = "WeaponSelect"
+	weaponGui.ResetOnSpawn = false
+	weaponGui.IgnoreGuiInset = true
+	weaponGui.Parent = playerGui
 
-		-- Плавные переходы поз.
-		slideBlend += ((if state.sliding then 1 else 0) - slideBlend) * (1 - math.exp(-10 * dt))
-		local sprintTarget = if state.sprinting and state.grounded and not state.sliding then 1 else 0
-		sprintBlend += (sprintTarget - sprintBlend) * (1 - math.exp(-8 * dt))
+	local weaponLabel = Instance.new("TextLabel")
+	weaponLabel.Name = "WeaponName"
+	weaponLabel.AnchorPoint = Vector2.new(0.5, 1)
+	weaponLabel.Position = UDim2.new(0.5, 0, 1, -76)
+	weaponLabel.Size = UDim2.fromOffset(320, 24)
+	weaponLabel.BackgroundTransparency = 1
+	weaponLabel.Font = Enum.Font.GothamMedium
+	weaponLabel.TextSize = 14
+	weaponLabel.TextColor3 = Color3.fromRGB(225, 230, 238)
+	weaponLabel.Text = "BERETTA ARX"
+	weaponLabel.Parent = weaponGui
 
-		-- Просадка при приземлении.
-		if state.grounded and not wasGrounded then
-			landDip = math.clamp(state.verticalVelocity * 0.0018, -0.07, 0)
+	local actionGui = Instance.new("ScreenGui")
+	actionGui.Name = "WeaponActions"
+	actionGui.ResetOnSpawn = false
+	actionGui.Parent = playerGui
+
+	local actionFrame = Instance.new("Frame")
+	actionFrame.Position = UDim2.new(1, -230, 1, -122)
+	actionFrame.Size = UDim2.fromOffset(214, 100)
+	actionFrame.BackgroundTransparency = 1
+	actionFrame.Parent = actionGui
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = actionFrame
+
+	local function makeActionButton(text: string, order: number, kind: string)
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.fromOffset(214, 28)
+		button.LayoutOrder = order
+		button.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
+		button.BackgroundTransparency = 0.15
+		button.BorderSizePixel = 0
+		button.Font = Enum.Font.GothamMedium
+		button.TextSize = 13
+		button.TextColor3 = Color3.fromRGB(225, 230, 238)
+		button.Text = text
+		button.AutoButtonColor = true
+		button.Parent = actionFrame
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = button
+
+		button.Activated:Connect(function()
+			startAction(kind)
+		end)
+	end
+
+	makeActionButton("RELOAD   [R]", 1, "reload")
+	makeActionButton("INSPECT  [F]", 2, "inspect")
+
+	local aimHint = Instance.new("TextLabel")
+	aimHint.Size = UDim2.fromOffset(214, 20)
+	aimHint.LayoutOrder = 3
+	aimHint.BackgroundTransparency = 1
+	aimHint.Font = Enum.Font.GothamMedium
+	aimHint.TextSize = 11
+	aimHint.TextColor3 = Color3.fromRGB(150, 155, 165)
+	aimHint.Text = "HOLD RMB — AIM"
+	aimHint.Parent = actionFrame
+
+	UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boolean)
+		if UserInputService:GetFocusedTextBox() then
+			return
 		end
-		wasGrounded = state.grounded
-		landDip += (0 - landDip) * (1 - math.exp(-12 * dt))
+		if input.KeyCode == Enum.KeyCode.F then
+			startAction("inspect")
+		end
+	end)
 
-		-- Покачивание при беге.
-		local speedFactor = math.clamp(state.speed / Tuning.WalkSpeed, 0, 1.6)
-		phase += dt * (if state.grounded then 5 + state.speed * 0.45 else 2)
+	local function hideCharacter(hidden: boolean)
+		local character = player.Character
+		if not character then
+			return
+		end
+		for _, descendant in character:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.LocalTransparencyModifier = if hidden then 1 else 0
+				descendant.Transparency = if hidden then 1 else 0
+			end
+		end
+	end
 
-		local bobX = math.cos(phase) * 0.006 * speedFactor
-		local bobY = math.sin(phase * 2) * 0.004 * speedFactor
+	hideCharacter(true)
 
-		local pose = base * sway * CFrame.new(bobX, bobY + landDip, 0)
-		pose = pose * CFrame.new():Lerp(slidePose, slideBlend)
-		pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend)
+	-- В тестовой сцене стоят гигантские статичные персонажи; в первом лице они закрывают кадр.
+	for _, candidate in Workspace:GetChildren() do
+		if candidate:IsA("Model") and candidate:FindFirstChildOfClass("Humanoid") then
+			for _, descendant in candidate:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					descendant.LocalTransparencyModifier = 1
+					descendant.Transparency = 1
+				end
+			end
+		end
+	end
 
-		model:PivotTo(currentCamera.CFrame * pose)
+	player.CharacterAdded:Connect(function()
+		task.wait(0.1)
+		hideCharacter(visible)
+	end)
+
+	RunService:BindToRenderStep("Viewmodel", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
+		local ok, err = pcall(function()
+			local currentCamera = Workspace.CurrentCamera
+			if not currentCamera then
+				return
+			end
+
+			if not visible then
+				if model.Parent then
+					model.Parent = nil
+				end
+				return
+			end
+
+			-- Кастомный аватар может возвращать прозрачность каждый кадр.
+			hideCharacter(true)
+
+			if model.Parent ~= currentCamera then
+				model.Parent = currentCamera
+			end
+
+			-- Покачивание от мыши.
+			local delta = UserInputService:GetMouseDelta()
+			local targetSway = CFrame.Angles(
+				math.clamp(-delta.Y * 0.002, -0.09, 0.09),
+				math.clamp(-delta.X * 0.002, -0.09, 0.09),
+				math.clamp(-delta.X * 0.0014, -0.07, 0.07)
+			)
+			sway = sway:Lerp(targetSway, 1 - math.exp(-14 * dt))
+
+			-- Плавные переходы поз.
+			local groundedSprint = state.grounded
+				and state.sprinting
+				and not state.sliding
+				and not state.prone
+				and not state.mantling
+
+			slideBlend += ((if state.sliding then 1 else 0) - slideBlend) * (1 - math.exp(-12 * dt))
+			sprintBlend += ((if groundedSprint then 1 else 0) - sprintBlend) * (1 - math.exp(-9 * dt))
+			tacSprintBlend += ((if groundedSprint and state.tacSprint then 1 else 0) - tacSprintBlend) * (1 - math.exp(
+				-9 * dt
+			))
+			crouchBlend += ((if state.crouching then 1 else 0) - crouchBlend) * (1 - math.exp(-9 * dt))
+			diveBlend += ((if state.diving then 1 else 0) - diveBlend) * (1 - math.exp(-10 * dt))
+			proneBlend += ((if state.prone then 1 else 0) - proneBlend) * (1 - math.exp(-10 * dt))
+			mantleBlend += ((if state.mantling then 1 else 0) - mantleBlend) * (1 - math.exp(-12 * dt))
+
+			-- Просадка при приземлении.
+			if state.grounded and not wasGrounded then
+				landDip = math.clamp(
+					state.verticalVelocity * Tuning.ViewmodelLandingDipScale,
+					-Tuning.ViewmodelLandingDipMax,
+					0
+				)
+			end
+			wasGrounded = state.grounded
+			landDip += (0 - landDip) * (1 - math.exp(-14 * dt))
+			kick += (0 - kick) * (1 - math.exp(-16 * dt))
+			local shakeDecay = math.exp(-22 * dt)
+			shakePitch *= shakeDecay
+			shakeYaw *= shakeDecay
+			shakeBack *= shakeDecay
+
+			-- Покачивание при беге.
+			local speedFactor = math.clamp(state.speed / Tuning.SprintSpeed, 0, 1.25)
+			phase += dt * (if state.grounded then 6 + state.speed * 0.4 else 2.5)
+
+			local bobX = math.cos(phase) * 0.007 * speedFactor
+			local bobY = math.sin(phase * 2) * 0.004 * speedFactor
+			local airTilt = math.clamp(-state.verticalVelocity * 0.0018, -0.09, 0.09)
+			local lateralLean = -state.lateral * 0.045
+
+			if WeaponViewConfig.Scale ~= currentScale then
+				model:ScaleTo(model:GetScale() * (WeaponViewConfig.Scale / currentScale))
+				currentScale = WeaponViewConfig.Scale
+				if built.aimPoint then
+					aimLocal = model:GetPivot():ToObjectSpace(built.aimPoint.CFrame)
+				end
+			end
+
+			local actionPose = CFrame.new()
+			if actionKind then
+				actionTime += dt * actionSpeed
+				local clip = WeaponAnimations[actionKind]
+				if not clip or actionTime >= clip.duration then
+					actionKind = nil
+				else
+					local keys = clip.keys
+					local previous = keys[1]
+					local nextKey = keys[#keys]
+					for index = 2, #keys do
+						if actionTime <= keys[index][1] then
+							previous = keys[index - 1]
+							nextKey = keys[index]
+							break
+						end
+					end
+
+					local timeStart = previous[1] :: number
+					local timeEnd = nextKey[1] :: number
+					local alpha = if timeEnd > timeStart
+						then math.clamp((actionTime - timeStart) / (timeEnd - timeStart), 0, 1)
+						else 0
+					local offsetA = previous[2] :: Vector3
+					local offsetB = nextKey[2] :: Vector3
+					local rotationA = previous[3] :: Vector3
+					local rotationB = nextKey[3] :: Vector3
+					local offset = offsetA:Lerp(offsetB, alpha)
+					local rotation = rotationA:Lerp(rotationB, alpha)
+					actionPose = CFrame.new(offset) * CFrame.fromEulerAnglesXYZ(rotation.X, rotation.Y, rotation.Z)
+				end
+			end
+
+			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-adsLerp * dt))
+			local moveScale = 1 - aimBlend
+			local bobScale = 1 - aimBlend
+			local tiltScale = 1 - aimBlend
+			local aimPose
+			if aimLocal then
+				local target = CFrame.new(0, 0, -WeaponViewConfig.AimPointBack)
+					* CFrame.Angles(
+						WeaponViewConfig.AimRotation.X,
+						WeaponViewConfig.AimRotation.Y,
+						WeaponViewConfig.AimRotation.Z
+					)
+					* CFrame.new(WeaponViewConfig.AimPointFine)
+				aimPose = configPose():Inverse() * target * aimLocal:Inverse()
+			else
+				aimPose = CFrame.new(WeaponViewConfig.AimOffset)
+					* CFrame.Angles(
+						WeaponViewConfig.AimRotation.X,
+						WeaponViewConfig.AimRotation.Y,
+						WeaponViewConfig.AimRotation.Z
+					)
+			end
+			-- Дыхание в ADS: плавное, не зависит от ввода и не дёргается при стрейфе.
+			local swayClock = os.clock()
+			local adsSway = CFrame.new(math.sin(swayClock * 1.3) * 0.0015, math.cos(swayClock * 1.7) * 0.001, 0)
+
+			local kickPose = CFrame.new(0, 0, kick + shakeBack) * CFrame.Angles(-kick * 1.2 + shakePitch, shakeYaw, 0)
+			local pose = configPose()
+				* sway
+				* CFrame.new(bobX * bobScale + state.lateral * 0.008 * moveScale, bobY * bobScale + landDip, 0)
+				* CFrame.Angles(airTilt * tiltScale, 0, lateralLean * tiltScale)
+				* kickPose
+			pose = pose * CFrame.new():Lerp(slidePose, slideBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(tacSprintPose, tacSprintBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(crouchPose, crouchBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(divePose, diveBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(pronePose, proneBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(mantlePose, mantleBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(adsSway, aimBlend)
+			pose = pose * CFrame.new():Lerp(aimPose, aimBlend)
+			pose = pose * actionPose
+
+			model:PivotTo(currentCamera.CFrame * pose)
+		end)
+		if not ok then
+			warn("[Viewmodel] " .. tostring(err))
+		end
 	end)
 
 	return {
 		setState = function(info: Info)
 			state = info
+		end,
+		setVisible = function(value: boolean)
+			visible = value
+			actionGui.Enabled = value
+			if not value then
+				aiming = false
+			end
+			hideCharacter(value)
+		end,
+		setAiming = setAiming,
+		setAdsTime = setAdsTime,
+		getMuzzle = function(): BasePart
+			return muzzle
+		end,
+		kick = function(amount: number)
+			kick = math.clamp(kick + amount, 0, 0.14)
+		end,
+		shake = function(pitch: number, yaw: number, back: number)
+			shakePitch = math.clamp(shakePitch + pitch, -0.09, 0.09)
+			shakeYaw = math.clamp(shakeYaw + yaw, -0.09, 0.09)
+			shakeBack = math.clamp(shakeBack + back, -0.03, 0.05)
+		end,
+		playReload = function(duration: number)
+			startAction("reload", duration)
+		end,
+		stopAction = stopAction,
+		cycleCamo = function(): string?
+			camoIndex += 1
+			if camoIndex > #Camos then
+				camoIndex = 0
+			end
+			setCamo(camoIndex)
+			if camoIndex == 0 then
+				return "CAMO OFF"
+			end
+			return Camos[camoIndex].label
 		end,
 	}
 end

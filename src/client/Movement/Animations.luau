@@ -15,6 +15,8 @@ export type Info = {
 	grounded: boolean,
 	speed: number,
 	sliding: boolean,
+	prone: boolean,
+	mantling: boolean,
 	verticalVelocity: number,
 }
 
@@ -49,7 +51,8 @@ local function collectIds(character: Model): { [string]: string }
 end
 
 function Animations.new(character: Model, humanoid: Humanoid): Handle
-	local animate = character:FindFirstChild("Animate")
+	-- Animate появляется вместе с персонажем, но не гарантированно к первому кадру.
+	local animate = character:WaitForChild("Animate", 3)
 	if animate and animate:IsA("BaseScript") then
 		animate.Disabled = true
 	end
@@ -88,6 +91,14 @@ function Animations.new(character: Model, humanoid: Humanoid): Handle
 	local current: string? = nil
 
 	local function pick(info: Info): string
+		if info.mantling then
+			return "climb"
+		end
+
+		if info.prone then
+			return "idle"
+		end
+
 		if not info.grounded then
 			return if info.verticalVelocity > 1 then "jump" else "fall"
 		end

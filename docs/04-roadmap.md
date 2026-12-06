@@ -59,7 +59,7 @@ Anything not on this path can slip without delaying the project. **MOV-13 (movem
 
 **Exit gate G1 — "movement is the product"**
 - [ ] All candidates (sprint, tactical sprint, slide, jump, air control) marked keep / cut / defer with playtest evidence.
-- [ ] ≥3 external testers who play movement shooters; ≥2 ask to replay unprompted.
+- [ ] ≥2 participants (dev + tester) для текущего внутреннего прохода; внешние ≥3 отложены, пока нет людей. ≥2 просят реванш без подсказки.
 - [ ] Zero "unfair/unreadable movement" comments in two consecutive passes.
 - [ ] Slide spam test cannot exceed the allowed rate; slide creates a decision, per tester observation.
 - [ ] At 150 ms RTT: no rubber-banding for the local player, smooth remote players, hitches <1 per 5 min.

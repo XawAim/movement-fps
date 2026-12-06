@@ -279,10 +279,10 @@ Evaluation criteria: feel ceiling for momentum/slide/air control, effort for 2 d
 **Owner** P1 · **Critical** · Phase 1 · **M** · **Depends** MOV-03 · **Affects** MOV, MAP, CMB
 
 **Objective.** Jumps that feel precise and never eat input, with air control that is useful but not a movement exploit.
-**Scope.** Jump height `[P]` 7.5 studs; jump buffer 120 ms; coyote time 100 ms; air acceleration factor `[P]` 0.30 of ground accel; air drag; reduced steering at high speed; landing recovery 80 ms (no movement lock, only acceleration penalty); no double jump; jump-cut on early release `[P]`.
+**Scope.** Jump height `[P]` 3.90 studs; jump buffer 180 ms; coyote time 150 ms; air acceleration `[P]` 44 studs/s²; air drag; steering capped by take-off speed; no double jump; no jump fatigue: every jump is identical, jump-shot is allowed.
 **Acceptance.**
-- [ ] Buffered jump within 120 ms of landing always fires.
-- [ ] Jumping off a ledge within 100 ms still allows a jump.
+- [ ] Buffered jump within 180 ms of landing always fires.
+- [ ] Jumping off a ledge within 150 ms still allows a jump.
 - [ ] Max jump distance is stable within ±3% across frame rates.
 - [ ] Holding a direction in air cannot exceed the configured horizontal cap.
 **Testing.** Auto: buffer/coyote unit tests with synthetic timers. Studio: MAP-03 jump gaps at 0.8/1.0/1.2×. MP: jump height identical on both clients.
@@ -292,7 +292,7 @@ Evaluation criteria: feel ceiling for momentum/slide/air control, effort for 2 d
 **Owner** P1 · **High** · Phase 1 · **S** · **Depends** MOV-03 · **Affects** MOV, MAP, CMB, UI
 
 **Objective.** Resolve the sprint model as a testable behaviour, not a debate.
-**Scope.** Sprint `[P]` 22 studs/s (hold or toggle, configurable); tactical sprint `[P]` 25 studs/s with an explicit cost (re-entry delay after firing, wider turn radius, longer equip time); FOV kick hook for MOV-08; sprint state exposed to combat for accuracy and to UI for crosshair.
+**Scope.** Sprint `[P]` 22 studs/s (hold or toggle, configurable); tactical sprint `[P]` 27 studs/s, 4.5 s, only forward, auto-enabled while sprinting forward, recharges 0.2 s while sprinting; FOV kick hook for MOV-08; sprint state exposed to combat for accuracy and to UI for crosshair.
 **Acceptance.**
 - [ ] Sprint reachable and exitable within one input tick; no stuck state.
 - [ ] Sprint speed, tactical speed and turn penalty come from tuning config.
@@ -303,7 +303,7 @@ Evaluation criteria: feel ceiling for momentum/slide/air control, effort for 2 d
 **Owner** P1 · **High** · Phase 1 · **L** · **Depends** MOV-04, MOV-11 · **Affects** MOV, CMB, MAP, UI, BAL
 
 **Objective.** A slide that creates a decision (commit vs cancel) instead of a spam button.
-**Scope.** Entry: grounded, speed ≥ `[P]` 14; boost to `[P]` 24 decaying to 12 over 0.65 s; slope acceleration; cooldown `[P]` 0.8 s; exit by jump (retain `[P]` 80% momentum), crouch release, or hitting a wall; no slide in air; camera lowering; slide state exposed to accuracy and crosshair.
+**Scope.** Entry: grounded, speed ≥ `[P]` 16; sprint slide starts at 24 and lasts 0.45 s; tac slide starts at 30 and lasts 0.7 s; slope acceleration; cooldown `[P]` 0.3 s; exit by jump (retain slide momentum), second slide press, or hitting a wall; no slide in air; camera lowering; slide state exposed to accuracy and crosshair.
 **Technical.** Curve-driven, not linear. Cooldown is a state-machine cost, not a timer in the input handler.
 **Acceptance.**
 - [ ] Slide cannot be re-entered before cooldown under any input sequence.
