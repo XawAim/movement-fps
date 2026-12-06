@@ -8,6 +8,7 @@
 --   x = -30  полоса стрейфа и два склона
 
 local InsertService = game:GetService("InsertService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -72,8 +73,8 @@ local function sign(text: string, position: Vector3)
 	label.Parent = billboard
 end
 
--- Реальный Noob NPC из Roblox (asset 4446576906). Если Studio не смог
--- загрузить ассет, ниже остаётся процедурный R6 fallback.
+-- Пробуем точный Noob NPC. Если Roblox не отдаёт ассет, собираем
+-- настоящий R6-аватар через HumanoidDescription (не кубики).
 local NOOB_ASSET_ID = 4446576906
 local noobTemplate: Model? = nil
 do
@@ -87,15 +88,44 @@ do
 				break
 			end
 		end
+		if not noobTemplate and loaded:FindFirstChildOfClass("Humanoid") then
+			noobTemplate = loaded
+		end
 		if noobTemplate then
+			warn("[Arena] loaded noob asset: " .. noobTemplate:GetFullName())
 			for _, descendant in noobTemplate:GetDescendants() do
 				if descendant:IsA("Script") or descendant:IsA("LocalScript") then
 					descendant:Destroy()
 				end
 			end
 		else
+			warn("[Arena] noob asset loaded but no Humanoid model: " .. loaded:GetFullName())
 			loaded:Destroy()
 		end
+	else
+		warn("[Arena] noob asset load failed: " .. tostring(loaded))
+	end
+end
+
+-- Fallback: настоящий R6-аватар, а не набор Part.
+if not noobTemplate then
+	local description = Instance.new("HumanoidDescription")
+	description.HeadColor = Color3.fromRGB(255, 216, 0)
+	description.TorsoColor = Color3.fromRGB(0, 85, 255)
+	description.LeftArmColor = Color3.fromRGB(255, 216, 0)
+	description.RightArmColor = Color3.fromRGB(255, 216, 0)
+	description.LeftLegColor = Color3.fromRGB(0, 170, 90)
+	description.RightLegColor = Color3.fromRGB(0, 170, 90)
+	description.Shirt = 0
+	description.Pants = 0
+	local ok, avatar = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R6)
+	end)
+	if ok and avatar then
+		noobTemplate = avatar
+		warn("[Arena] using generated R6 noob fallback")
+	else
+		warn("[Arena] generated R6 fallback failed: " .. tostring(avatar))
 	end
 end
 
