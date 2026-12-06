@@ -13,7 +13,20 @@ local WeaponViewConfig = require(script.Parent.Parent:WaitForChild("View"):WaitF
 
 local GunTuner = {}
 local started = false
-local aimMode = false
+local modes = { "HIP", "ADS", "ARMS" }
+local modeIndex = 1
+
+local function mode(): string
+	return modes[modeIndex]
+end
+
+local function isAim(): boolean
+	return mode() == "ADS"
+end
+
+local function isArms(): boolean
+	return mode() == "ARMS"
+end
 
 function GunTuner.start()
 	if started or Config.Environment ~= "dev" then
@@ -53,35 +66,51 @@ function GunTuner.start()
 	label.Parent = panel
 
 	local function format(): string
-		local o = if aimMode then WeaponViewConfig.AimPointFine else WeaponViewConfig.Offset
-		local r = if aimMode then WeaponViewConfig.AimRotation else WeaponViewConfig.Rotation
+		local current = mode()
+		local o = if isArms()
+			then WeaponViewConfig.ArmOffset
+			elseif isAim() then WeaponViewConfig.AimPointFine
+			else WeaponViewConfig.Offset
+		local r = if isArms()
+			then WeaponViewConfig.ArmRotation
+			elseif isAim() then WeaponViewConfig.AimRotation
+			else WeaponViewConfig.Rotation
 		return string.format(
 			"VIEWMODEL  F4 hide  F6 mode\n"
 				.. "MODE: %s  (hold RMB to preview)\n"
 				.. "offset  x %.3f  y %.3f  z %.3f\n"
 				.. "rot     x %.1f  y %.1f  z %.1f\n"
+				.. "back    %.2f   thick %.2f\n"
 				.. "scale   %.2f (HIP)\n"
 				.. "arrows X/Y  PgUp/PgDn Z\n"
-				.. "I/K X  J/L Y  U/O Z  [ ] scale\n"
+				.. "I/K X  J/L Y  U/O Z  [ ] scale/thick\n"
 				.. "Shift fine  Ctrl coarse\n"
 				.. "F8 export to Output",
-			if aimMode then "ADS" else "HIP",
+			current,
 			o.X,
 			o.Y,
 			o.Z,
 			math.deg(r.X),
 			math.deg(r.Y),
 			math.deg(r.Z),
+			WeaponViewConfig.ArmBack,
+			WeaponViewConfig.ArmThickness,
 			WeaponViewConfig.Scale
 		)
 	end
-
 	local function getOffset(): Vector3
-		return if aimMode then WeaponViewConfig.AimPointFine else WeaponViewConfig.Offset
+		if isArms() then
+			return WeaponViewConfig.ArmOffset
+		elseif isAim() then
+			return WeaponViewConfig.AimPointFine
+		end
+		return WeaponViewConfig.Offset
 	end
 
 	local function setOffset(value: Vector3)
-		if aimMode then
+		if isArms() then
+			WeaponViewConfig.ArmOffset = value
+		elseif isAim() then
 			WeaponViewConfig.AimPointFine = value
 		else
 			WeaponViewConfig.Offset = value
@@ -89,11 +118,18 @@ function GunTuner.start()
 	end
 
 	local function getRotation(): Vector3
-		return if aimMode then WeaponViewConfig.AimRotation else WeaponViewConfig.Rotation
+		if isArms() then
+			return WeaponViewConfig.ArmRotation
+		elseif isAim() then
+			return WeaponViewConfig.AimRotation
+		end
+		return WeaponViewConfig.Rotation
 	end
 
 	local function setRotation(value: Vector3)
-		if aimMode then
+		if isArms() then
+			WeaponViewConfig.ArmRotation = value
+		elseif isAim() then
 			WeaponViewConfig.AimRotation = value
 		else
 			WeaponViewConfig.Rotation = value
@@ -119,6 +155,20 @@ function GunTuner.start()
 		print(string.format("\tAimOffset = Vector3.new(%.3f, %.3f, %.3f),", ao.X, ao.Y, ao.Z))
 		local af = WeaponViewConfig.AimPointFine
 		print(string.format("\tAimPointFine = Vector3.new(%.3f, %.3f, %.3f),", af.X, af.Y, af.Z))
+		print(string.format("\tArmBack = %.3f,", WeaponViewConfig.ArmBack))
+		print(string.format("\tArmThickness = %.3f,", WeaponViewConfig.ArmThickness))
+		print(string.format("\tArmLengthScale = %.3f,", WeaponViewConfig.ArmLengthScale))
+		local armOffset = WeaponViewConfig.ArmOffset
+		print(string.format("\tArmOffset = Vector3.new(%.3f, %.3f, %.3f),", armOffset.X, armOffset.Y, armOffset.Z))
+		local armRotation = WeaponViewConfig.ArmRotation
+		print(
+			string.format(
+				"\tArmRotation = Vector3.new(math.rad(%.1f), math.rad(%.1f), math.rad(%.1f)),",
+				math.deg(armRotation.X),
+				math.deg(armRotation.Y),
+				math.deg(armRotation.Z)
+			)
+		)
 		print(
 			string.format(
 				"\tAimRotation = Vector3.new(math.rad(%.1f), math.rad(%.1f), math.rad(%.1f)),",
@@ -147,7 +197,7 @@ function GunTuner.start()
 			panel.Visible = not panel.Visible
 			return
 		elseif key == Enum.KeyCode.F6 then
-			aimMode = not aimMode
+			modeIndex = (modeIndex % #modes) + 1
 			label.Text = format()
 			return
 		elseif key == Enum.KeyCode.F8 then
@@ -164,9 +214,17 @@ function GunTuner.start()
 		elseif key == Enum.KeyCode.Down then
 			setOffset(getOffset() + Vector3.new(0, -step, 0))
 		elseif key == Enum.KeyCode.PageUp then
-			setOffset(getOffset() + Vector3.new(0, 0, -step))
+			if isArms() then
+				WeaponViewConfig.ArmBack = math.max(0, WeaponViewConfig.ArmBack - step)
+			else
+				setOffset(getOffset() + Vector3.new(0, 0, -step))
+			end
 		elseif key == Enum.KeyCode.PageDown then
-			setOffset(getOffset() + Vector3.new(0, 0, step))
+			if isArms() then
+				WeaponViewConfig.ArmBack = math.min(2, WeaponViewConfig.ArmBack + step)
+			else
+				setOffset(getOffset() + Vector3.new(0, 0, step))
+			end
 		elseif key == Enum.KeyCode.I then
 			setRotation(getRotation() + Vector3.new(rotStep, 0, 0))
 		elseif key == Enum.KeyCode.K then
@@ -179,10 +237,18 @@ function GunTuner.start()
 			setRotation(getRotation() + Vector3.new(0, 0, rotStep))
 		elseif key == Enum.KeyCode.O then
 			setRotation(getRotation() - Vector3.new(0, 0, rotStep))
-		elseif key == Enum.KeyCode.LeftBracket and not aimMode then
-			WeaponViewConfig.Scale = math.max(0.3, WeaponViewConfig.Scale - 0.05)
-		elseif key == Enum.KeyCode.RightBracket and not aimMode then
-			WeaponViewConfig.Scale = math.min(2, WeaponViewConfig.Scale + 0.05)
+		elseif key == Enum.KeyCode.LeftBracket then
+			if isArms() then
+				WeaponViewConfig.ArmThickness = math.max(0.03, WeaponViewConfig.ArmThickness - 0.01)
+			elseif not isAim() then
+				WeaponViewConfig.Scale = math.max(0.3, WeaponViewConfig.Scale - 0.05)
+			end
+		elseif key == Enum.KeyCode.RightBracket then
+			if isArms() then
+				WeaponViewConfig.ArmThickness = math.min(0.4, WeaponViewConfig.ArmThickness + 0.01)
+			elseif not isAim() then
+				WeaponViewConfig.Scale = math.min(2, WeaponViewConfig.Scale + 0.05)
+			end
 		else
 			return
 		end

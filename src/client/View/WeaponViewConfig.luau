@@ -9,6 +9,12 @@ local WeaponViewConfig = {
 	AimPointBack = 0.2,
 	AimPointFine = Vector3.new(0, -0.045, 0),
 	CamoDefault = true,
+	-- Руки. ArmBack — сдвиг плеч к прикладу, ArmOffset — точная подстройка.
+	ArmBack = 0.7,
+	ArmOffset = Vector3.new(0, 0, 0),
+	ArmRotation = Vector3.new(0, 0, 0),
+	ArmThickness = 0.12,
+	ArmLengthScale = 0.8,
 }
 
 return WeaponViewConfig

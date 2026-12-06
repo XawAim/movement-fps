@@ -177,9 +177,18 @@ function Viewmodel.start(): Handle
 		end
 		local center = (hand + shoulder) * 0.5
 		local length = (hand - shoulder).Magnitude
-		arm.Size = Vector3.new(0.12, 0.12, length * 0.8)
+		arm.Size = Vector3.new(
+			WeaponViewConfig.ArmThickness,
+			WeaponViewConfig.ArmThickness,
+			length * WeaponViewConfig.ArmLengthScale
+		)
 		-- Тонкая рука идёт от плеча к точке хвата на оружии.
 		arm.CFrame = CFrame.lookAt(center, hand)
+			* CFrame.Angles(
+				WeaponViewConfig.ArmRotation.X,
+				WeaponViewConfig.ArmRotation.Y,
+				WeaponViewConfig.ArmRotation.Z
+			)
 		arm.Name = name
 		arm.Anchored = true
 		arm.CanCollide = false
@@ -198,11 +207,13 @@ function Viewmodel.start(): Handle
 		-- Локальный X зеркалится из-за разворота оружия: правая рука
 		-- визуально справа идёт к задней рукояти, левая — к цевью.
 		local back = (rear - muzzleLocal).Unit
-		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.05, -0.5, 0)
-		local leftHand = rear:Lerp(muzzleLocal, 0.56) + Vector3.new(0.05, -0.44, 0)
+		local armOffset = WeaponViewConfig.ArmOffset
+		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.05, -0.5, 0) + armOffset
+		local leftHand = rear:Lerp(muzzleLocal, 0.56) + Vector3.new(0.05, -0.44, 0) + armOffset
 		-- Плечи всегда со стороны приклада, независимо от разворота модели.
-		local rightShoulder = rightHand + back * 0.55 + Vector3.new(-0.42, 0.28, 0)
-		local leftShoulder = leftHand + back * 0.55 + Vector3.new(0.42, 0.28, 0)
+		local armBack = WeaponViewConfig.ArmBack
+		local rightShoulder = rightHand + back * armBack + Vector3.new(-0.42, 0.28, 0)
+		local leftShoulder = leftHand + back * armBack + Vector3.new(0.42, 0.28, 0)
 		makeArm("ViewmodelLeftArm", "Left Arm", leftHand, leftShoulder, avatarArmColor("LeftArmColor3"))
 		makeArm("ViewmodelRightArm", "Right Arm", rightHand, rightShoulder, avatarArmColor("RightArmColor3"))
 	end
