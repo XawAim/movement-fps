@@ -28,10 +28,10 @@ local Tuning = {
 	OverSpeedFriction = 32,
 
 	-- Прыжок. Ниже гравитация в воздухе = длиннее и медленнее падение.
-	JumpVelocity = 34,
-	AirGravityScale = 0.68,
+	JumpVelocity = 30,
+	AirGravityScale = 0.64,
 	-- На спуске падаем быстрее: прыжок короткий, без «парашюта».
-	FallGravityScale = 0.78,
+	FallGravityScale = 0.72,
 	JumpBufferTime = 0.1,
 	CoyoteTime = 0.15,
 	-- Джамп-фатига нет: каждый прыжок одинаковый, jump-shot разрешён.

@@ -200,7 +200,10 @@ function Viewmodel.start(): Handle
 	local lateralSmooth = 0
 	local phase = 0
 	local landDip = 0
+	local landDipSmooth = 0
 	local jumpKick = 0
+	local jumpKickSmooth = 0
+	local airTiltSmooth = 0
 	local kick = 0
 	local shakePitch = 0
 	local shakeYaw = 0
@@ -441,6 +444,10 @@ function Viewmodel.start(): Handle
 			wasGrounded = state.grounded
 			landDip += (0 - landDip) * (1 - math.exp(-14 * dt))
 			jumpKick += (0 - jumpKick) * (1 - math.exp(-8 * dt))
+			-- Отдельное сглаживание: иначе jump/landing задаются ступенькой
+			-- и transition в hip/ADS выглядит как рывок.
+			landDipSmooth += (landDip - landDipSmooth) * (1 - math.exp(-10 * dt))
+			jumpKickSmooth += (jumpKick - jumpKickSmooth) * (1 - math.exp(-10 * dt))
 			kick += (0 - kick) * (1 - math.exp(-16 * dt))
 			local shakeDecay = math.exp(-22 * dt)
 			shakePitch *= shakeDecay
@@ -456,7 +463,9 @@ function Viewmodel.start(): Handle
 			local walkFactor = if state.grounded and not state.sliding and not state.diving then speedFactor else 0
 			local walkSway = math.sin(phase) * Tuning.ViewmodelWalkSwayRoll * walkFactor
 			local walkShift = math.sin(phase) * Tuning.ViewmodelWalkSwayPosition * walkFactor
-			local airTilt = math.clamp(-state.verticalVelocity * 0.0018, -0.09, 0.09)
+			local airTiltTarget = math.clamp(-state.verticalVelocity * 0.0018, -0.09, 0.09)
+			airTiltSmooth += (airTiltTarget - airTiltSmooth) * (1 - math.exp(-10 * dt))
+			local airTilt = airTiltSmooth
 			lateralSmooth += (state.lateral - lateralSmooth) * (1 - math.exp(-Tuning.ViewmodelStrafeLerp * dt))
 			local lateralLean = -lateralSmooth * Tuning.ViewmodelStrafeRoll
 
