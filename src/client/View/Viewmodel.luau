@@ -140,8 +140,12 @@ function Viewmodel.start(): Handle
 	local currentScale = WeaponViewConfig.Scale
 	model:ScaleTo(model:GetScale() * currentScale)
 	local aimLocal: CFrame? = nil
+	local frontLocal: CFrame? = nil
 	if built.aimPoint then
 		aimLocal = model:GetPivot():ToObjectSpace(built.aimPoint.CFrame)
+	end
+	if built.frontSight then
+		frontLocal = model:GetPivot():ToObjectSpace(built.frontSight.CFrame)
 	end
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
@@ -425,6 +429,9 @@ function Viewmodel.start(): Handle
 				if built.aimPoint then
 					aimLocal = model:GetPivot():ToObjectSpace(built.aimPoint.CFrame)
 				end
+				if built.frontSight then
+					frontLocal = model:GetPivot():ToObjectSpace(built.frontSight.CFrame)
+				end
 			end
 
 			local actionPose = CFrame.new()
@@ -464,7 +471,21 @@ function Viewmodel.start(): Handle
 			local bobScale = 1 - aimBlend
 			local tiltScale = 1 - aimBlend
 			local aimPose
-			if aimLocal then
+			if aimLocal and frontLocal and (frontLocal.Position - aimLocal.Position).Magnitude > 1e-4 then
+				-- Выравниваем оружие не по одной точке, а по линии
+				-- задний прицел → мушка. Тогда обе части смотрят
+				-- в центр камеры, а не расходятся.
+				local rear = aimLocal.Position
+				local sight = (frontLocal.Position - rear).Unit
+				local targetPos = Vector3.new(
+					WeaponViewConfig.AimPointFine.X,
+					WeaponViewConfig.AimPointFine.Y,
+					-WeaponViewConfig.AimPointBack + WeaponViewConfig.AimPointFine.Z
+				)
+				local align = CFrame.lookAt(Vector3.zero, sight):Inverse()
+				local aimAbsolute = CFrame.new(targetPos) * align * CFrame.new(-rear)
+				aimPose = configPose():Inverse() * aimAbsolute
+			elseif aimLocal then
 				local target = CFrame.new(0, 0, -WeaponViewConfig.AimPointBack)
 					* CFrame.Angles(
 						WeaponViewConfig.AimRotation.X,

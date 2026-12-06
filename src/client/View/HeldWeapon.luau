@@ -234,6 +234,7 @@ function HeldWeapon.build(assetName: string?): Built?
 	end
 
 	local rearSight = firstPartUnder("RearSight")
+	local frontSight = firstPartUnder("FrontSight")
 	local aimPart: BasePart? = nil
 	if rearSight then
 		local aimPos = rearSight.Position
@@ -288,6 +289,7 @@ function HeldWeapon.build(assetName: string?): Built?
 		receiver = root,
 		muzzle = muzzle,
 		aimPoint = aimPart,
+		frontSight = frontSight,
 	}
 end
 
