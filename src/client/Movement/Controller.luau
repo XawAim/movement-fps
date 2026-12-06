@@ -664,6 +664,10 @@ function Controller.isSliding(): boolean
 	return state.sliding
 end
 
+function Controller.isDiving(): boolean
+	return state.diving
+end
+
 function Controller.getMuzzle(): BasePart?
 	local current = viewmodel
 	if current then

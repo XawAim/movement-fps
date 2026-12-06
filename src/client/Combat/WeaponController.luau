@@ -520,7 +520,7 @@ function WeaponController.start()
 			return
 		end
 
-		if Controller.isSprinting() then
+		if Controller.isSprinting() and not Controller.isSliding() and not Controller.isDiving() then
 			Controller.suppressSprint()
 			-- Спринт сбивается нажатием огня, но первый выстрел ждёт
 			-- полный sprint-to-fire. Следующие уже идут по RPM.
@@ -663,8 +663,10 @@ function WeaponController.start()
 		crosshair.update(dt)
 
 		local sprinting = Controller.isSprinting()
-		if aiming and sprinting then
-			-- Спринт всегда главнее прицела.
+		local slidingOrDiving = Controller.isSliding() or Controller.isDiving()
+		if aiming and sprinting and not slidingOrDiving then
+			-- Спринт сбивает прицел, но не во время уже начатого слайда/дайва:
+			-- там Shift ещё зажат, хотя действие уже не спринт.
 			aiming = false
 			Controller.setAiming(false)
 			crosshair.setVisible(true)
