@@ -587,14 +587,14 @@ end
 function Controller.kickViewmodel(amount: number)
 	local current = viewmodel
 	if current then
-		current:kick(amount)
+		current.kick(amount)
 	end
 end
 
 function Controller.getMuzzle(): BasePart?
 	local current = viewmodel
 	if current then
-		return current:getMuzzle()
+		return current.getMuzzle()
 	end
 	return nil
 end

@@ -293,7 +293,7 @@ function WeaponController.start()
 		CameraFx.addRecoil(feel.recoilPitch, (math.random() * 2 - 1) * feel.recoilYaw, feel.recoilRecovery)
 		Controller.kickViewmodel(feel.viewmodelKick)
 		showMuzzleFlash()
-		crosshair:kick(4)
+		crosshair.kick(4)
 		if shotSound.SoundId ~= "" then
 			shotSound:Play()
 		end
@@ -316,7 +316,7 @@ function WeaponController.start()
 	end)
 
 	RunService.Heartbeat:Connect(function(dt: number)
-		crosshair:update(dt)
+		crosshair.update(dt)
 		if not firing then
 			return
 		end
