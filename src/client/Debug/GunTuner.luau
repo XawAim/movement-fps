@@ -13,7 +13,7 @@ local WeaponViewConfig = require(script.Parent.Parent:WaitForChild("View"):WaitF
 
 local GunTuner = {}
 local started = false
-local modes = { "HIP", "ADS", "ARMS" }
+local modes = { "HIP", "ADS" }
 local modeIndex = 1
 
 local function mode(): string

@@ -150,90 +150,6 @@ function Viewmodel.start(): Handle
 		frontLocal = model:GetPivot():ToObjectSpace(built.frontSight.CFrame)
 	end
 
-	-- Временные R6-руки. Если персонаж R6 — клонируем его настоящие руки
-	-- с цветами/материалами аватара; для R15 собираем R6-блоки из BodyColors.
-	local function avatarArmColor(property: string): Color3
-		local character = Players.LocalPlayer.Character
-		local bodyColors = character and character:FindFirstChildOfClass("BodyColors")
-		if bodyColors then
-			local value = bodyColors[property]
-			if value ~= nil then
-				return value
-			end
-		end
-		return Color3.fromRGB(255, 216, 0)
-	end
-
-	local armRig: { { part: BasePart, hand: Vector3, side: Vector3 } } = {}
-	local armBackVector = Vector3.zero
-
-	local function updateArm(entry: { part: BasePart, hand: Vector3, side: Vector3 })
-		local hand = entry.hand + WeaponViewConfig.ArmOffset
-		local shoulder = hand + armBackVector * WeaponViewConfig.ArmBack + entry.side
-		local center = (hand + shoulder) * 0.5
-		local length = (hand - shoulder).Magnitude
-		entry.part.Size = Vector3.new(
-			WeaponViewConfig.ArmThickness,
-			WeaponViewConfig.ArmThickness,
-			length * WeaponViewConfig.ArmLengthScale
-		)
-		entry.part.CFrame = CFrame.lookAt(center, hand)
-			* CFrame.Angles(
-				WeaponViewConfig.ArmRotation.X,
-				WeaponViewConfig.ArmRotation.Y,
-				WeaponViewConfig.ArmRotation.Z
-			)
-	end
-
-	local function updateArms()
-		for _, entry in armRig do
-			updateArm(entry)
-		end
-	end
-
-	local function makeArm(name: string, partName: string, hand: Vector3, side: Vector3, fallbackColor: Color3)
-		local character = Players.LocalPlayer.Character
-		local source = character and character:FindFirstChild(partName)
-		local arm: BasePart
-		if source and source:IsA("BasePart") then
-			arm = source:Clone()
-		else
-			local block = Instance.new("Part")
-			block.Color = fallbackColor
-			arm = block
-		end
-		arm.Name = name
-		arm.Transparency = 0
-		arm.LocalTransparencyModifier = 0
-		arm.Anchored = true
-		arm.CanCollide = false
-		arm.CanQuery = false
-		arm.CanTouch = false
-		arm.CastShadow = false
-		arm.Material = Enum.Material.SmoothPlastic
-		arm.Parent = model
-		local entry = { part = arm, hand = hand, side = side }
-		table.insert(armRig, entry)
-		updateArm(entry)
-	end
-
-	local armRear = Vector3.new(0, 0, 0)
-	local armMuzzle = Vector3.new(0, 0, -2)
-	if aimLocal then
-		armRear = aimLocal.Position
-	end
-	if built.muzzle then
-		armMuzzle = model:GetPivot():ToObjectSpace(built.muzzle.CFrame).Position
-	end
-	armBackVector = (armRear - armMuzzle).Unit
-	local rightHand = armRear:Lerp(armMuzzle, 0.14) + Vector3.new(-0.12, -0.62, 0.18)
-	local leftHand = armRear:Lerp(armMuzzle, 0.56) + Vector3.new(0.12, -0.54, 0)
-	makeArm("ViewmodelLeftArm", "Left Arm", leftHand, Vector3.new(0.42, 0.28, 0), avatarArmColor("LeftArmColor3"))
-	makeArm("ViewmodelRightArm", "Right Arm", rightHand, Vector3.new(-0.42, 0.28, 0), avatarArmColor("RightArmColor3"))
-	if #armRig == 0 then
-		warn("[Viewmodel] arm rig is empty")
-	end
-
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
 	local tunerOk, tunerErr = pcall(GunTuner.start)
 	if not tunerOk then
@@ -671,7 +587,6 @@ function Viewmodel.start(): Handle
 			pose = pose * CFrame.new():Lerp(aimPose, aimBlend)
 			pose = pose * actionPose
 
-			updateArms()
 			model:PivotTo(currentCamera.CFrame * pose)
 		end)
 		if not ok then
