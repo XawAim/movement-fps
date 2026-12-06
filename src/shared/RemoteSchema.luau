@@ -43,6 +43,29 @@ RemoteSchema.Definitions = {
 		burst = 30,
 		validate = Contracts.ShotResult.validate,
 	},
+	ShotTrace = {
+		name = "ShotTrace",
+		reliable = false,
+		ratePerSecond = 20,
+		burst = 30,
+		validate = function(payload: any): (boolean, string?)
+			if type(payload) ~= "table" then
+				return false, "ShotTrace must be a table"
+			end
+			if type(payload.origin) ~= "table" or type(payload.direction) ~= "table" then
+				return false, "ShotTrace vectors are required"
+			end
+			for _, key in { "origin", "direction" } do
+				for _, axis in { "x", "y", "z" } do
+					local value = payload[key][axis]
+					if type(value) ~= "number" or value ~= value then
+						return false, "ShotTrace vector axis must be finite"
+					end
+				end
+			end
+			return true, nil
+		end,
+	},
 	DamageEvent = {
 		name = "DamageEvent",
 		reliable = true,

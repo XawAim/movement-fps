@@ -3,6 +3,7 @@
 -- Патроны и перезарядка клиентские; сервер решает только попадание и урон.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -15,12 +16,14 @@ local Weapons = require(Shared:WaitForChild("Weapons"):WaitForChild("Definitions
 local Feel = require(Shared:WaitForChild("Weapons"):WaitForChild("Feel"))
 local Penetration = require(Shared:WaitForChild("Weapons"):WaitForChild("Penetration"))
 local LagCompensation = require(script.Parent:WaitForChild("LagCompensation"))
+local Ballistics = require(Shared:WaitForChild("Weapons"):WaitForChild("Ballistics"))
 
 local CombatService = {}
 local started = false
 
 local lastShot: { [Player]: number } = {}
 local shotStates: { [Player]: { bloom: number, lastTime: number } } = {}
+local activeBullets: { any } = {}
 
 local function sendResult(player: Player, payload: any)
 	local result = {
@@ -94,6 +97,130 @@ local function downTarget(model: Model)
 		model:SetAttribute("TargetHealth", model:GetAttribute("TargetMaxHealth"))
 		model:SetAttribute("TargetDown", false)
 	end)
+end
+
+local function resolveBulletHit(bullet: any, hit: RaycastResult)
+	local model = hit.Instance:FindFirstAncestorOfClass("Model")
+	local hitHumanoid = model and model:FindFirstChildOfClass("Humanoid")
+	local hitPartName = hit.Instance.Name
+	local lowerPartName = string.lower(hitPartName)
+	local headshot = hitPartName == "Head"
+	local isLimb = string.find(lowerPartName, "arm", 1, true) ~= nil
+		or string.find(lowerPartName, "hand", 1, true) ~= nil
+		or string.find(lowerPartName, "leg", 1, true) ~= nil
+		or string.find(lowerPartName, "foot", 1, true) ~= nil
+	local multiplier = if headshot
+		then bullet.weapon.headshotMultiplier
+		elseif isLimb then bullet.feel.limbMultiplier
+		else 1
+	local damage = bullet.weapon.damage * multiplier * bullet.damageScale
+	local victim = model and Players:GetPlayerFromCharacter(model)
+	local distance = (hit.Position - bullet.origin).Magnitude
+
+	local targetHealth = model and model:GetAttribute("TargetHealth")
+	if targetHealth ~= nil then
+		local health = tonumber(targetHealth) or 0
+		local nextHealth = math.max(0, health - damage)
+		model:SetAttribute("TargetHealth", nextHealth)
+		if nextHealth <= 0 then
+			damage = health
+			downTarget(model)
+		end
+	elseif hitHumanoid and victim and victim ~= bullet.player and hitHumanoid.Health > 0 then
+		hitHumanoid:TakeDamage(damage)
+		sendDamage(
+			bullet.player,
+			bullet.weapon,
+			victim,
+			damage,
+			headshot,
+			hitPartName,
+			hitHumanoid.Health,
+			hit.Position
+		)
+	else
+		damage = 0
+	end
+
+	bullet.active = false
+	sendResult(bullet.player, {
+		sequence = bullet.payload.sequence,
+		hit = true,
+		damage = damage,
+		hitPart = hitPartName,
+		point = { x = hit.Position.X, y = hit.Position.Y, z = hit.Position.Z },
+		distance = distance,
+		headshot = headshot,
+	})
+end
+
+local function stepBullets(dt: number)
+	for index = #activeBullets, 1, -1 do
+		local bullet = activeBullets[index]
+		if not bullet.active then
+			table.remove(activeBullets, index)
+			continue
+		end
+
+		bullet.life += dt
+		local remaining = dt
+		while remaining > 0 and bullet.active do
+			local step = math.min(remaining, Ballistics.Step)
+			remaining -= step
+			bullet.velocity += Vector3.new(0, -Ballistics.Gravity * step, 0)
+			local move = bullet.velocity * step
+			local result = Workspace:Raycast(bullet.position, move, bullet.params)
+			if result then
+				local hitModel = result.Instance:FindFirstAncestorOfClass("Model")
+				if hitModel and Players:GetPlayerFromCharacter(hitModel) then
+					-- Для живых игроков перепроверяем сегмент на их позициях
+					-- в момент, который видел стрелок.
+					local restore = LagCompensation.rewind(bullet.player)
+					if restore then
+						local rewound = Workspace:Raycast(bullet.position, move, bullet.params)
+						restore()
+						if rewound then
+							result = rewound
+						end
+					end
+				end
+				local part = result.Instance
+				local penetrable = part:GetAttribute("Penetrable") == true
+				local depth = tonumber(part:GetAttribute("PenetrationDepth")) or 0
+				if
+					penetrable
+					and bullet.penetrations < bullet.maxWalls
+					and depth > 0
+					and depth <= bullet.remainingDepth
+				then
+					bullet.penetrations += 1
+					bullet.remainingDepth -= depth
+					bullet.damageScale *= bullet.damageMultiplier
+					bullet.position = result.Position + bullet.velocity.Unit * (depth + 0.05)
+					bullet.traveled += result.Distance + depth + 0.05
+				else
+					resolveBulletHit(bullet, result)
+				end
+			else
+				bullet.position += move
+				bullet.traveled += move.Magnitude
+			end
+
+			if bullet.traveled >= bullet.range or bullet.life >= Ballistics.MaxLifetime then
+				bullet.active = false
+				sendResult(bullet.player, {
+					sequence = bullet.payload.sequence,
+					hit = false,
+					damage = 0,
+					headshot = false,
+				})
+			end
+		end
+
+		if not bullet.active then
+			table.remove(activeBullets, index)
+		end
+	end
 end
 
 local function onFireRequest(player: Player, payload: any)
@@ -203,104 +330,30 @@ local function onFireRequest(player: Player, payload: any)
 		maxWalls = 0,
 		damageMultiplier = 1,
 	}
-	local currentOrigin = origin
-	local remainingRange = weapon.rangeStuds
-	local remainingDepth = penetration.maxDepth
-	local damageScale = 1
-	local penetrations = 0
-	local hit: RaycastResult? = nil
-
-	-- Откатываем чужие модели на момент выстрела, считаем луч, сразу возвращаем.
-	local restore = LagCompensation.rewind(player)
-
-	for _ = 1, penetration.maxWalls + 1 do
-		local result = Workspace:Raycast(currentOrigin, direction * remainingRange, params)
-		if not result then
-			hit = nil
-			break
-		end
-		hit = result
-
-		local part = result.Instance
-		local penetrable = part:GetAttribute("Penetrable") == true
-		local depth = tonumber(part:GetAttribute("PenetrationDepth")) or 0
-		if penetrable and penetrations < penetration.maxWalls and depth > 0 and depth <= remainingDepth then
-			penetrations += 1
-			remainingDepth -= depth
-			damageScale *= penetration.damageMultiplier
-			local advance = result.Distance + depth + 0.05
-			remainingRange -= advance
-			if remainingRange <= 0 then
-				hit = nil
-				break
-			end
-			currentOrigin = result.Position + direction * (depth + 0.05)
-			hit = nil
-			continue
-		end
-		break
-	end
-
-	if restore then
-		restore()
-	end
-
-	if not hit then
-		task.delay(math.max(weapon.rangeStuds / weapon.bulletSpeed, 0.01), function()
-			sendResult(player, {
-				sequence = payload.sequence,
-				hit = false,
-				damage = 0,
-				headshot = false,
-			})
-		end)
-		return
-	end
-
-	local hitInstance = hit.Instance
-	local hitPoint = hit.Position
-	local hitDistance = (hitPoint - origin).Magnitude
-	local model = hitInstance:FindFirstAncestorOfClass("Model")
-	local hitHumanoid = model and model:FindFirstChildOfClass("Humanoid")
-	local hitPartName = hitInstance.Name
-	local lowerPartName = string.lower(hitPartName)
-	local headshot = hitPartName == "Head"
-	local isLimb = string.find(lowerPartName, "arm", 1, true) ~= nil
-		or string.find(lowerPartName, "hand", 1, true) ~= nil
-		or string.find(lowerPartName, "leg", 1, true) ~= nil
-		or string.find(lowerPartName, "foot", 1, true) ~= nil
-	local multiplier = if headshot then weapon.headshotMultiplier elseif isLimb then feel.limbMultiplier else 1
-	local damage = weapon.damage * multiplier * damageScale
-	local victim = model and Players:GetPlayerFromCharacter(model)
-
-	-- Пуля летит не мгновенно: урон и результат приходят после travel time.
-	task.delay(math.max(hitDistance / weapon.bulletSpeed, 0.01), function()
-		local targetHealth = model and model:GetAttribute("TargetHealth")
-		if targetHealth ~= nil then
-			local health = tonumber(targetHealth) or 0
-			local nextHealth = math.max(0, health - damage)
-			model:SetAttribute("TargetHealth", nextHealth)
-			if nextHealth <= 0 then
-				damage = health
-				downTarget(model)
-			end
-		elseif hitHumanoid and victim and victim ~= player and hitHumanoid.Health > 0 then
-			hitHumanoid:TakeDamage(damage)
-			sendDamage(player, weapon, victim, damage, headshot, hitPartName, hitHumanoid.Health, hitPoint)
-		else
-			damage = 0
-		end
-
-		sendResult(player, {
-			sequence = payload.sequence,
-			hit = true,
-			damage = damage,
-			hitPart = hitPartName,
-			point = { x = hitPoint.X, y = hitPoint.Y, z = hitPoint.Z },
-			distance = hitDistance,
-			headshot = headshot,
-		})
-	end)
+	Remotes.get("ShotTrace"):FireClient(player, {
+		origin = { x = origin.X, y = origin.Y, z = origin.Z },
+		direction = { x = direction.X, y = direction.Y, z = direction.Z },
+		speed = weapon.bulletSpeed,
+	})
+	table.insert(activeBullets, {
+		player = player,
+		weapon = weapon,
+		feel = feel,
+		payload = payload,
+		origin = origin,
+		position = origin,
+		velocity = direction * weapon.bulletSpeed,
+		traveled = 0,
+		life = 0,
+		range = weapon.rangeStuds,
+		remainingDepth = penetration.maxDepth,
+		maxWalls = penetration.maxWalls,
+		damageMultiplier = penetration.damageMultiplier,
+		damageScale = 1,
+		penetrations = 0,
+		params = params,
+		active = true,
+	})
 end
 
 function CombatService.start()
@@ -311,6 +364,7 @@ function CombatService.start()
 
 	Remotes.onServer("FireRequest", onFireRequest)
 	LagCompensation.start()
+	RunService.Heartbeat:Connect(stepBullets)
 	Players.RespawnTime = Config.Match.RespawnSeconds
 
 	local function applyPlayerHealth(character: Model)
