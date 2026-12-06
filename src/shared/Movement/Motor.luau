@@ -482,6 +482,7 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 			prone = prone,
 			proneTime = proneTime,
 			proneLock = proneLock,
+			diveRecovery = diveRecovery,
 			crouching = crouching,
 			tacSprintTime = tacSprintTime,
 			tacSprintCooldown = tacSprintCooldown,

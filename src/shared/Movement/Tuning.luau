@@ -66,8 +66,8 @@ local Tuning = {
 	DiveLandingKick = 1.8,
 	DiveProneLock = 0.6,
 	-- После дайва вставание и выход в любом направлении замедлены.
-	DiveGetUpTime = 1.1,
-	DiveGetUpSpeedMultiplier = 0.4,
+	DiveGetUpTime = 0.45,
+	DiveGetUpSpeedMultiplier = 0.5,
 	ProneTime = 0.3,
 	ProneFriction = 140,
 
