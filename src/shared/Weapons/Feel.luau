@@ -32,6 +32,8 @@ export type Feel = {
 	bloomReset: number,
 	shotSoundId: string,
 	hitSoundId: string,
+	reloadSoundId: string,
+	reloadFinishSoundId: string,
 }
 
 local Feel: { [string]: Feel } = {
@@ -79,6 +81,8 @@ local Feel: { [string]: Feel } = {
 		-- Пока пусто: нужен загруженный в Roblox звук, а не случайный чужой ID.
 		shotSoundId = "",
 		hitSoundId = "",
+		reloadSoundId = "",
+		reloadFinishSoundId = "",
 	},
 }
 

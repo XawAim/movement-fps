@@ -40,6 +40,8 @@ export type Handle = {
 	getMuzzle: () -> BasePart,
 	kick: (amount: number) -> (),
 	shake: (pitch: number, yaw: number, back: number) -> (),
+	playReload: (duration: number) -> (),
+	stopAction: () -> (),
 }
 
 local Viewmodel = {}
@@ -87,6 +89,8 @@ function Viewmodel.start(): Handle
 			end,
 			kick = function(_amount: number) end,
 			shake = function(_pitch: number, _yaw: number, _back: number) end,
+			playReload = function(_duration: number) end,
+			stopAction = function() end,
 		}
 	end
 
@@ -149,14 +153,22 @@ function Viewmodel.start(): Handle
 	local actionKind: string? = nil
 	local aimBlend = 0
 	local actionTime = 0
+	local actionSpeed = 1
 
-	local function startAction(kind: string)
+	local function startAction(kind: string, duration: number?)
 		local clip = WeaponAnimations[kind]
 		if not clip then
 			return
 		end
 		actionKind = kind
 		actionTime = 0
+		actionSpeed = if duration and duration > 0 then clip.duration / duration else 1
+	end
+
+	local function stopAction()
+		actionKind = nil
+		actionTime = 0
+		actionSpeed = 1
 	end
 
 	local aiming = false
@@ -240,9 +252,7 @@ function Viewmodel.start(): Handle
 		if UserInputService:GetFocusedTextBox() then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.R then
-			startAction("reload")
-		elseif input.KeyCode == Enum.KeyCode.F then
+		if input.KeyCode == Enum.KeyCode.F then
 			startAction("inspect")
 		end
 	end)
@@ -358,7 +368,7 @@ function Viewmodel.start(): Handle
 
 			local actionPose = CFrame.new()
 			if actionKind then
-				actionTime += dt
+				actionTime += dt * actionSpeed
 				local clip = WeaponAnimations[actionKind]
 				if not clip or actionTime >= clip.duration then
 					actionKind = nil
@@ -451,6 +461,10 @@ function Viewmodel.start(): Handle
 			shakeYaw = math.clamp(shakeYaw + yaw, -0.09, 0.09)
 			shakeBack = math.clamp(shakeBack + back, -0.03, 0.05)
 		end,
+		playReload = function(duration: number)
+			startAction("reload", duration)
+		end,
+		stopAction = stopAction,
 	}
 end
 

@@ -615,6 +615,28 @@ function Controller.shakeViewmodel(pitch: number, yaw: number, back: number)
 	end
 end
 
+function Controller.playReloadAnimation(duration: number)
+	local current = viewmodel
+	if current then
+		current.playReload(duration)
+	end
+end
+
+function Controller.stopAction()
+	local current = viewmodel
+	if current then
+		current.stopAction()
+	end
+end
+
+function Controller.isSprinting(): boolean
+	return Input.isSprinting() or state.tacSprintTime > 0
+end
+
+function Controller.isSliding(): boolean
+	return state.sliding
+end
+
 function Controller.getMuzzle(): BasePart?
 	local current = viewmodel
 	if current then

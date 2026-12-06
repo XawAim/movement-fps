@@ -186,15 +186,23 @@ function WeaponController.start()
 
 	local fireRemote = Remotes.get("FireRequest") :: any
 	local resultRemote = Remotes.get("ShotResult") :: any
-	local ammoStateRemote = Remotes.get("AmmoState") :: any
-	local reloadRemote = Remotes.get("ReloadRequest") :: any
 
 	local ammo = {
 		magazine = weapon.magazine,
 		reserve = weapon.reserve,
 		reloading = false,
 	}
-	local lastReloadRequest = 0
+	local reloadToken = 0
+
+	local reloadSound = Instance.new("Sound")
+	reloadSound.SoundId = feel.reloadSoundId
+	reloadSound.Volume = 0.35
+	reloadSound.Parent = SoundService
+
+	local reloadFinishSound = Instance.new("Sound")
+	reloadFinishSound.SoundId = feel.reloadFinishSoundId
+	reloadFinishSound.Volume = 0.3
+	reloadFinishSound.Parent = SoundService
 
 	local ammoPanel = Instance.new("Frame")
 	ammoPanel.Name = "Ammo"
@@ -253,33 +261,55 @@ function WeaponController.start()
 		reloadLabel.Visible = ammo.reloading
 	end
 
-	local function requestReload()
-		if ammo.reloading or ammo.magazine >= weapon.magazine or ammo.reserve <= 0 then
+	local function cancelReload()
+		if not ammo.reloading then
 			return
 		end
-		local now = os.clock()
-		if now - lastReloadRequest < 0.25 then
-			return
-		end
-		lastReloadRequest = now
-		reloadRemote:FireServer({
-			version = Contracts.VERSION,
-			weaponId = WEAPON_ID,
-		})
+		ammo.reloading = false
+		reloadToken += 1
+		Controller.stopAction()
+		renderAmmo()
 	end
 
-	ammoStateRemote.OnClientEvent:Connect(function(payload: any)
-		if type(payload) ~= "table" or payload.weaponId ~= WEAPON_ID then
+	local function requestReload()
+		if
+			ammo.reloading
+			or ammo.magazine >= weapon.magazine
+			or ammo.reserve <= 0
+			or Controller.isSprinting()
+			or Controller.isSliding()
+		then
 			return
 		end
-		ammo.magazine = math.max(0, math.floor(tonumber(payload.magazine) or 0))
-		ammo.reserve = math.max(0, math.floor(tonumber(payload.reserve) or 0))
-		ammo.reloading = payload.reloading == true
+
+		ammo.reloading = true
+		reloadToken += 1
+		local token = reloadToken
 		renderAmmo()
-	end)
+		Controller.playReloadAnimation(weapon.reloadTime)
+		if reloadSound.SoundId ~= "" then
+			reloadSound:Play()
+		end
+
+		task.delay(weapon.reloadTime, function()
+			if token ~= reloadToken or not ammo.reloading then
+				return
+			end
+
+			local needed = weapon.magazine - ammo.magazine
+			local taken = math.min(needed, ammo.reserve)
+			ammo.magazine += taken
+			ammo.reserve -= taken
+			ammo.reloading = false
+			Controller.stopAction()
+			if reloadFinishSound.SoundId ~= "" then
+				reloadFinishSound:Play()
+			end
+			renderAmmo()
+		end)
+	end
 
 	renderAmmo()
-
 	local hitToken = 0
 	local shotSound = Instance.new("Sound")
 	shotSound.SoundId = feel.shotSoundId
@@ -537,9 +567,11 @@ function WeaponController.start()
 		firing = false
 		shotIndex = 0
 		lastShotAt = 0
+		reloadToken += 1
 		ammo.magazine = weapon.magazine
 		ammo.reserve = weapon.reserve
 		ammo.reloading = false
+		Controller.stopAction()
 		renderAmmo()
 		Controller.setAiming(false)
 		crosshair.setVisible(true)
@@ -582,6 +614,17 @@ function WeaponController.start()
 
 	RunService.Heartbeat:Connect(function(dt: number)
 		crosshair.update(dt)
+		if ammo.reloading and (Controller.isSprinting() or Controller.isSliding()) then
+			cancelReload()
+		end
+		if
+			ammo.magazine <= 0
+			and not ammo.reloading
+			and not Controller.isSprinting()
+			and not Controller.isSliding()
+		then
+			requestReload()
+		end
 		if not firing then
 			return
 		end

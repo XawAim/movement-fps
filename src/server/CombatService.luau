@@ -1,6 +1,6 @@
 --!strict
 -- Серверный сандбокс-бой: FireRequest -> raycast -> урон -> ShotResult.
--- Патроны пока бесконечные; это первый боевой срез, без match flow.
+-- Патроны и перезарядка клиентские; сервер решает только попадание и урон.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,97 +16,9 @@ local Feel = require(Shared:WaitForChild("Weapons"):WaitForChild("Feel"))
 
 local CombatService = {}
 local started = false
-type Ammo = {
-	weaponId: string,
-	magazine: number,
-	reserve: number,
-	reloading: boolean,
-	token: number,
-}
 
 local lastShot: { [Player]: number } = {}
 local shotStates: { [Player]: { bloom: number, lastTime: number } } = {}
-local ammoStates: { [Player]: Ammo } = {}
-
-local function sendAmmo(player: Player)
-	local state = ammoStates[player]
-	if not state then
-		return
-	end
-	local remote = Remotes.get("AmmoState") :: any
-	remote:FireClient(player, {
-		version = Contracts.VERSION,
-		weaponId = state.weaponId,
-		magazine = state.magazine,
-		reserve = state.reserve,
-		reloading = state.reloading,
-	})
-end
-
-local function resetAmmo(player: Player, weapon: any)
-	ammoStates[player] = {
-		weaponId = weapon.id,
-		magazine = weapon.magazine,
-		reserve = weapon.reserve,
-		reloading = false,
-		token = 0,
-	}
-	sendAmmo(player)
-end
-
-local function startReload(player: Player, weapon: any)
-	local state = ammoStates[player]
-	if
-		not state
-		or state.weaponId ~= weapon.id
-		or state.reloading
-		or state.magazine >= weapon.magazine
-		or state.reserve <= 0
-	then
-		return
-	end
-
-	state.reloading = true
-	state.token += 1
-	local token = state.token
-	sendAmmo(player)
-
-	task.delay(weapon.reloadTime, function()
-		if ammoStates[player] ~= state or state.token ~= token or not state.reloading then
-			return
-		end
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if not character or not humanoid or humanoid.Health <= 0 then
-			return
-		end
-
-		local needed = weapon.magazine - state.magazine
-		local taken = math.min(needed, state.reserve)
-		state.magazine += taken
-		state.reserve -= taken
-		state.reloading = false
-		sendAmmo(player)
-	end)
-end
-
-local function onReloadRequest(player: Player, payload: any)
-	local weapon = Weapons[payload.weaponId]
-	if not weapon then
-		return
-	end
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not character or not humanoid or humanoid.Health <= 0 then
-		return
-	end
-	local state = ammoStates[player]
-	if not state or state.weaponId ~= weapon.id then
-		resetAmmo(player, weapon)
-	end
-	startReload(player, weapon)
-	sendAmmo(player)
-end
 
 local function sendResult(player: Player, payload: any)
 	local result = {
@@ -167,21 +79,6 @@ local function onFireRequest(player: Player, payload: any)
 		return
 	end
 
-	local ammo = ammoStates[player]
-	if not ammo or ammo.weaponId ~= weapon.id then
-		resetAmmo(player, weapon)
-		ammo = ammoStates[player]
-	end
-	if not ammo then
-		return
-	end
-	if ammo.reloading or ammo.magazine <= 0 then
-		if not ammo.reloading then
-			startReload(player, weapon)
-		end
-		return
-	end
-
 	local now = os.clock()
 	local interval = 60 / weapon.rpm
 	local previous = lastShot[player]
@@ -201,12 +98,6 @@ local function onFireRequest(player: Player, payload: any)
 	local feel = Feel[weapon.id]
 	if not feel then
 		return
-	end
-
-	ammo.magazine -= 1
-	sendAmmo(player)
-	if ammo.magazine <= 0 then
-		startReload(player, weapon)
 	end
 
 	local shotState = shotStates[player]
@@ -312,28 +203,10 @@ function CombatService.start()
 	started = true
 
 	Remotes.onServer("FireRequest", onFireRequest)
-	Remotes.onServer("ReloadRequest", onReloadRequest)
 	Players.RespawnTime = Config.Match.RespawnSeconds
-
-	local defaultWeapon = Weapons.honey_badger
-	for _, player in Players:GetPlayers() do
-		player.CharacterAdded:Connect(function()
-			resetAmmo(player, defaultWeapon)
-		end)
-		if player.Character then
-			resetAmmo(player, defaultWeapon)
-		end
-	end
-
-	Players.PlayerAdded:Connect(function(player: Player)
-		player.CharacterAdded:Connect(function()
-			resetAmmo(player, defaultWeapon)
-		end)
-	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastShot[player] = nil
 		shotStates[player] = nil
-		ammoStates[player] = nil
 	end)
 
 	Logger.info("CombatService", "sandbox combat started")

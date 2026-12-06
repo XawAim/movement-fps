@@ -39,19 +39,6 @@ export type FireRequest = {
 	prone: boolean,
 }
 
-export type AmmoState = {
-	version: string,
-	weaponId: string,
-	magazine: number,
-	reserve: number,
-	reloading: boolean,
-}
-
-export type ReloadRequest = {
-	version: string,
-	weaponId: string,
-}
-
 export type ShotResult = {
 	version: string,
 	sequence: number,
@@ -148,8 +135,6 @@ end
 Contracts.MovementSnapshot = {}
 Contracts.MovementCorrection = {}
 Contracts.FireRequest = {}
-Contracts.AmmoState = {}
-Contracts.ReloadRequest = {}
 Contracts.ShotResult = {}
 Contracts.DamageEvent = {}
 Contracts.WeaponDefinition = {}
@@ -249,41 +234,6 @@ function Contracts.FireRequest.validate(payload: any): (boolean, string?)
 	)
 	if math.abs(length - 1) > 0.05 then
 		return fail("FireRequest.direction must be a unit vector")
-	end
-	return ok()
-end
-
-function Contracts.AmmoState.validate(payload: any): (boolean, string?)
-	if type(payload) ~= "table" then
-		return fail("AmmoState must be a table")
-	end
-	if not isVersion(payload.version) then
-		return fail("AmmoState.version mismatch")
-	end
-	if not isString(payload.weaponId) then
-		return fail("AmmoState.weaponId must be a non-empty string")
-	end
-	if not isInteger(payload.magazine) or payload.magazine < 0 then
-		return fail("AmmoState.magazine must be a non-negative integer")
-	end
-	if not isInteger(payload.reserve) or payload.reserve < 0 then
-		return fail("AmmoState.reserve must be a non-negative integer")
-	end
-	if type(payload.reloading) ~= "boolean" then
-		return fail("AmmoState.reloading must be boolean")
-	end
-	return ok()
-end
-
-function Contracts.ReloadRequest.validate(payload: any): (boolean, string?)
-	if type(payload) ~= "table" then
-		return fail("ReloadRequest must be a table")
-	end
-	if not isVersion(payload.version) then
-		return fail("ReloadRequest.version mismatch")
-	end
-	if not isString(payload.weaponId) then
-		return fail("ReloadRequest.weaponId must be a non-empty string")
 	end
 	return ok()
 end
