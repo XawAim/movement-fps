@@ -52,6 +52,7 @@ return function(Framework)
 			weaponId = "ar_v0",
 			origin = { x = 0, y = 0, z = 0 },
 			direction = { x = 2, y = 0, z = 0 },
+			ads = false,
 		}
 		Framework.falsy(Contracts.FireRequest.validate(base))
 		base.direction = { x = 1, y = 0, z = 0 }

@@ -15,7 +15,6 @@ local Tuning = require(Movement:WaitForChild("Tuning"))
 local HeldWeapon = require(script.Parent:WaitForChild("HeldWeapon"))
 local WeaponViewConfig = require(script.Parent:WaitForChild("WeaponViewConfig"))
 local WeaponAnimations = require(script.Parent:WaitForChild("WeaponAnimations"))
-local CameraFx = require(script.Parent.Parent:WaitForChild("Camera"):WaitForChild("CameraFx"))
 local GunTuner = require(script.Parent.Parent:WaitForChild("Debug"):WaitForChild("GunTuner"))
 
 export type Info = {
@@ -35,6 +34,7 @@ export type Info = {
 export type Handle = {
 	setState: (info: Info) -> (),
 	setVisible: (visible: boolean) -> (),
+	setAiming: (value: boolean) -> (),
 	getMuzzle: () -> BasePart,
 	kick: (amount: number) -> (),
 }
@@ -56,6 +56,7 @@ function Viewmodel.start(): Handle
 		return {
 			setState = function() end,
 			setVisible = function() end,
+			setAiming = function(_value: boolean) end,
 			getMuzzle = function(): BasePart
 				return placeholder
 			end,
@@ -130,7 +131,10 @@ function Viewmodel.start(): Handle
 	end
 
 	local aiming = false
-	CameraFx.setAiming(false)
+
+	local function setAiming(value: boolean)
+		aiming = value
+	end
 
 	local playerGui = player:WaitForChild("PlayerGui")
 	local weaponGui = Instance.new("ScreenGui")
@@ -211,16 +215,6 @@ function Viewmodel.start(): Handle
 			startAction("reload")
 		elseif input.KeyCode == Enum.KeyCode.F then
 			startAction("inspect")
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-			aiming = true
-			CameraFx.setAiming(true)
-		end
-	end)
-
-	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.MouseButton2 then
-			aiming = false
-			CameraFx.setAiming(false)
 		end
 	end)
 
@@ -402,10 +396,10 @@ function Viewmodel.start(): Handle
 			actionGui.Enabled = value
 			if not value then
 				aiming = false
-				CameraFx.setAiming(false)
 			end
 			hideCharacter(value)
 		end,
+		setAiming = setAiming,
 		getMuzzle = function(): BasePart
 			return muzzle
 		end,

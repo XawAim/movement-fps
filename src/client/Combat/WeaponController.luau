@@ -24,6 +24,7 @@ local WeaponController = {}
 local started = false
 local sequence = 0
 local firing = false
+local aiming = false
 local accumulator = 0
 
 local WEAPON_ID = "honey_badger"
@@ -71,6 +72,9 @@ local function makeCrosshair(parent: Instance)
 	end
 
 	return {
+		setVisible = function(visible: boolean)
+			center.Visible = visible
+		end,
 		kick = function(amount: number)
 			crosshair.gap = math.min(crosshair.maxGap, crosshair.gap + amount)
 			apply()
@@ -206,6 +210,29 @@ function WeaponController.start()
 		Debris:AddItem(flash, 0.07)
 	end
 
+	local function showTracer(origin: Vector3, point: Vector3)
+		local delta = point - origin
+		local distance = delta.Magnitude
+		if distance < 0.1 then
+			return
+		end
+
+		local tracer = Instance.new("Part")
+		tracer.Name = "Tracer"
+		tracer.Anchored = true
+		tracer.CanCollide = false
+		tracer.CanQuery = false
+		tracer.CanTouch = false
+		tracer.CastShadow = false
+		tracer.Material = Enum.Material.Neon
+		tracer.Color = Color3.fromRGB(255, 215, 140)
+		tracer.Transparency = 0.2
+		tracer.Size = Vector3.new(0.035, 0.035, distance)
+		tracer.CFrame = CFrame.lookAt(origin + delta * 0.5, point)
+		tracer.Parent = Workspace
+		Debris:AddItem(tracer, 0.055)
+	end
+
 	local function showImpact(point: Vector3, headshot: boolean)
 		local impact = Instance.new("Part")
 		impact.Name = "BulletImpact"
@@ -267,7 +294,15 @@ function WeaponController.start()
 
 		local point = payload.point
 		if payload.hit == true and type(point) == "table" then
-			showImpact(Vector3.new(point.x, point.y, point.z), payload.headshot == true)
+			local hitPoint = Vector3.new(point.x, point.y, point.z)
+			local muzzle = Controller.getMuzzle()
+			local camera = Workspace.CurrentCamera
+			local origin = if muzzle and muzzle.Parent
+				then muzzle.Position
+				elseif camera then camera.CFrame.Position
+				else Vector3.zero
+			showTracer(origin, hitPoint)
+			showImpact(hitPoint, payload.headshot == true)
 		end
 	end)
 
@@ -287,6 +322,7 @@ function WeaponController.start()
 			weaponId = WEAPON_ID,
 			origin = { x = origin.X, y = origin.Y, z = origin.Z },
 			direction = { x = direction.X, y = direction.Y, z = direction.Z },
+			ads = aiming,
 		})
 
 		-- Отдача и визуальный фидбек сразу, не ждём сервер.
@@ -299,6 +335,13 @@ function WeaponController.start()
 		end
 	end
 
+	player.CharacterAdded:Connect(function()
+		aiming = false
+		firing = false
+		Controller.setAiming(false)
+		crosshair.setVisible(true)
+	end)
+
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed or UserInputService:GetFocusedTextBox() then
 			return
@@ -306,12 +349,20 @@ function WeaponController.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			firing = true
 			accumulator = 60 / weapon.rpm
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			aiming = true
+			Controller.setAiming(true)
+			crosshair.setVisible(false)
 		end
 	end)
 
 	UserInputService.InputEnded:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			firing = false
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			aiming = false
+			Controller.setAiming(false)
+			crosshair.setVisible(true)
 		end
 	end)
 

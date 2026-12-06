@@ -16,6 +16,7 @@
 | `weaponId` | string | — | id из `WeaponDefinition` |
 | `origin` | Vec3 | студы | позиция камеры/ствола на клиенте |
 | `direction` | Vec3 | unit | направление прицела |
+| `ads` | boolean | — | прицеливание в момент выстрела |
 
 ## Инварианты
 

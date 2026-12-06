@@ -108,8 +108,12 @@ local function onFireRequest(player: Player, payload: any)
 	end
 	shotState.lastTime = now
 
-	local baseSpread = math.rad(weapon.spreadDeg)
-	local spread = math.min(baseSpread + feel.maxBloom, baseSpread + shotState.bloom)
+	local ads = payload.ads == true
+	local adsSpreadMultiplier = if ads then feel.adsSpreadMultiplier else 1
+	local bloomScale = if ads then feel.adsBloomMultiplier else 1
+	local baseSpread = math.rad(weapon.spreadDeg) * adsSpreadMultiplier
+	local maxBloom = feel.maxBloom * bloomScale
+	local spread = baseSpread + math.min(maxBloom, shotState.bloom * bloomScale)
 	local rng = Random.new(payload.sequence * 7919 + player.UserId)
 	local right = aimDirection:Cross(Vector3.yAxis)
 	if right.Magnitude < 1e-4 then
@@ -141,8 +145,15 @@ local function onFireRequest(player: Player, payload: any)
 
 	local model = hit.Instance:FindFirstAncestorOfClass("Model")
 	local hitHumanoid = model and model:FindFirstChildOfClass("Humanoid")
-	local headshot = hit.Instance.Name == "Head"
-	local damage = weapon.damage * (if headshot then weapon.headshotMultiplier else 1)
+	local hitPartName = hit.Instance.Name
+	local lowerPartName = string.lower(hitPartName)
+	local headshot = hitPartName == "Head"
+	local isLimb = string.find(lowerPartName, "arm", 1, true) ~= nil
+		or string.find(lowerPartName, "hand", 1, true) ~= nil
+		or string.find(lowerPartName, "leg", 1, true) ~= nil
+		or string.find(lowerPartName, "foot", 1, true) ~= nil
+	local multiplier = if headshot then weapon.headshotMultiplier elseif isLimb then feel.limbMultiplier else 1
+	local damage = weapon.damage * multiplier
 
 	if hitHumanoid and model ~= character and hitHumanoid.Health > 0 then
 		hitHumanoid:TakeDamage(damage)

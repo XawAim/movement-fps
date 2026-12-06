@@ -584,6 +584,14 @@ function Controller.applyCorrection(payload: any)
 	end
 end
 
+function Controller.setAiming(value: boolean)
+	CameraFx.setAiming(value)
+	local current = viewmodel
+	if current then
+		current.setAiming(value)
+	end
+end
+
 function Controller.kickViewmodel(amount: number)
 	local current = viewmodel
 	if current then

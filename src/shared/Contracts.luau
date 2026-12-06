@@ -34,6 +34,7 @@ export type FireRequest = {
 	weaponId: string,
 	origin: Vec3,
 	direction: Vec3,
+	ads: boolean,
 }
 
 export type ShotResult = {
@@ -214,6 +215,9 @@ function Contracts.FireRequest.validate(payload: any): (boolean, string?)
 	end
 	if not isVec3(payload.direction) then
 		return fail("FireRequest.direction must be Vec3")
+	end
+	if type(payload.ads) ~= "boolean" then
+		return fail("FireRequest.ads must be boolean")
 	end
 	local length = math.sqrt(
 		payload.direction.x * payload.direction.x
