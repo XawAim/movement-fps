@@ -170,15 +170,16 @@ function Viewmodel.start(): Handle
 		local arm: BasePart
 		if source and source:IsA("BasePart") then
 			arm = source:Clone()
-			arm.Size = source.Size * 0.72
+			arm.Size = source.Size * 0.5
 		else
 			local block = Instance.new("Part")
-			block.Size = Vector3.new(0.72, 1.44, 0.72)
+			block.Size = Vector3.new(0.5, 1, 0.5)
 			block.Color = fallbackColor
 			arm = block
 		end
 		arm.Name = name
-		arm.CFrame = CFrame.new(position) * CFrame.Angles(math.rad(-24), 0, 0)
+		arm.CFrame = CFrame.new(position)
+			* CFrame.Angles(math.rad(-34), 0, math.rad(if name == "ViewmodelLeftArm" then 16 else -16))
 		arm.Anchored = true
 		arm.CanCollide = false
 		arm.CanQuery = false
@@ -192,9 +193,9 @@ function Viewmodel.start(): Handle
 	if aimLocal then
 		local rear = aimLocal.Position
 		local muzzleLocal = model:GetPivot():ToObjectSpace(built.muzzle.CFrame).Position
-		-- Руки уходят ниже и в стороны, чтобы не перекрывать центр экрана.
-		local leftPos = rear:Lerp(muzzleLocal, 0.52) + Vector3.new(-0.42, -0.72, 0)
-		local rightPos = rear + Vector3.new(0.42, -0.72, 0.4)
+		-- Половина размера, от плеч по краям: руки не лезут в центр.
+		local leftPos = rear:Lerp(muzzleLocal, 0.42) + Vector3.new(-0.58, -0.28, 0.5)
+		local rightPos = rear + Vector3.new(0.58, -0.28, 0.62)
 		makeArm("ViewmodelLeftArm", "Left Arm", leftPos, avatarArmColor("LeftArmColor3"))
 		makeArm("ViewmodelRightArm", "Right Arm", rightPos, avatarArmColor("RightArmColor3"))
 	end
