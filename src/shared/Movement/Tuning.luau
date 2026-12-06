@@ -23,19 +23,19 @@ local Tuning = {
 	TurnSpeedLoss = 0.35,
 	TurnAccelLoss = 0.6,
 	TurnSlowDecay = 3.0,
-	AirAccel = 44,
+	AirAccel = 70,
 	-- Как быстро гасим скорость выше лимита (после слайда, прыжка со слайда).
 	OverSpeedFriction = 32,
 
 	-- Прыжок. Ниже гравитация в воздухе = длиннее и медленнее падение.
-	JumpVelocity = 29,
-	AirGravityScale = 0.55,
-	-- На спуске падаем чуть быстрее, чтобы низкий прыжок не висел.
-	FallGravityScale = 0.62,
-	JumpBufferTime = 0.18,
+	JumpVelocity = 34,
+	AirGravityScale = 0.68,
+	-- На спуске падаем быстрее: прыжок короткий, без «парашюта».
+	FallGravityScale = 0.78,
+	JumpBufferTime = 0.1,
 	CoyoteTime = 0.15,
 	-- Джамп-фатига нет: каждый прыжок одинаковый, jump-shot разрешён.
-	JumpCooldown = 0.05,
+	JumpCooldown = 0.34,
 	MaxStepDt = 1 / 30,
 	GroundRayLength = 4,
 
@@ -94,6 +94,8 @@ local Tuning = {
 	LandingKickMax = 4.5,
 	ViewmodelLandingDipScale = 0.0028,
 	ViewmodelLandingDipMax = 0.035,
+	ViewmodelJumpKick = 0.035,
+	ViewmodelJumpKickRecovery = 14,
 	CameraImpulseDecay = 11,
 	BaseFov = 82,
 	SprintFovAdd = 5,

@@ -19,6 +19,7 @@
 | `ads` | boolean | — | прицеливание в момент выстрела |
 | `adsBlend` | number 0..1 | — | насколько завершена вскидка |
 | `landingPenalty` | number 0..1 | — | штраф после жёсткого приземления |
+| `airborne` | boolean | — | стрелок в воздухе |
 | `crouching` | boolean | — | стрелок в приседе |
 | `prone` | boolean | — | стрелок лежит |
 

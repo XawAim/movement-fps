@@ -55,6 +55,7 @@ return function(Framework)
 			ads = false,
 			adsBlend = 0,
 			landingPenalty = 0,
+			airborne = false,
 			crouching = false,
 			prone = false,
 		}

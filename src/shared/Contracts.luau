@@ -37,6 +37,7 @@ export type FireRequest = {
 	ads: boolean,
 	adsBlend: number,
 	landingPenalty: number,
+	airborne: boolean,
 	crouching: boolean,
 	prone: boolean,
 }
@@ -234,6 +235,9 @@ function Contracts.FireRequest.validate(payload: any): (boolean, string?)
 	end
 	if not isFiniteNumber(payload.landingPenalty) or payload.landingPenalty < 0 or payload.landingPenalty > 1 then
 		return fail("FireRequest.landingPenalty must be within 0..1")
+	end
+	if type(payload.airborne) ~= "boolean" then
+		return fail("FireRequest.airborne must be boolean")
 	end
 	if type(payload.crouching) ~= "boolean" then
 		return fail("FireRequest.crouching must be boolean")

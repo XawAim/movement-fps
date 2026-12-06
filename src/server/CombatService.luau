@@ -269,6 +269,7 @@ local function onFireRequest(player: Player, payload: any)
 	local ads = payload.ads == true
 	local adsBlend = math.clamp(tonumber(payload.adsBlend) or 0, 0, 1)
 	local landingPenalty = math.clamp(tonumber(payload.landingPenalty) or 0, 0, 1)
+	local airborne = payload.airborne == true
 	local stanceScale = if payload.prone == true
 		then feel.proneSpreadMultiplier
 		elseif payload.crouching == true then feel.crouchSpreadMultiplier
@@ -303,6 +304,9 @@ local function onFireRequest(player: Player, payload: any)
 		if landingPenalty > 0 then
 			spread = math.max(spread, baseSpread * feel.landingSpreadMultiplier * landingPenalty)
 		end
+		if airborne then
+			spread = math.max(spread, baseSpread * feel.airSpreadMultiplier)
+		end
 		if spread > 1e-5 then
 			direction = scatter(spread)
 		end
@@ -312,6 +316,9 @@ local function onFireRequest(player: Player, payload: any)
 		end
 		if landingPenalty > 0 then
 			baseSpread = math.max(baseSpread, baseSpread * feel.landingSpreadMultiplier * landingPenalty)
+		end
+		if airborne then
+			baseSpread *= feel.airSpreadMultiplier
 		end
 		local maxBloom = feel.maxBloom * stanceScale
 		local spread = baseSpread + math.min(maxBloom, shotState.bloom * stanceScale)

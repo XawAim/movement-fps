@@ -606,6 +606,10 @@ function Controller.applyCorrection(payload: any)
 	end
 end
 
+function Controller.isGrounded(): boolean
+	return state.airTime <= 0.05
+end
+
 function Controller.isCrouching(): boolean
 	return state.crouching
 end

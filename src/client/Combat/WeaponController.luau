@@ -538,6 +538,7 @@ function WeaponController.start()
 			ads = aiming,
 			adsBlend = CameraFx.getAimBlend(),
 			landingPenalty = Controller.getLandingPenalty(),
+			airborne = not Controller.isGrounded(),
 			crouching = Controller.isCrouching(),
 			prone = Controller.isProne(),
 		})

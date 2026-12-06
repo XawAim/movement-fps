@@ -150,6 +150,45 @@ function Viewmodel.start(): Handle
 		frontLocal = model:GetPivot():ToObjectSpace(built.frontSight.CFrame)
 	end
 
+	-- Временные R6-руки из цветов аватара. Это не финальный арт,
+	-- но оружие перестаёт висеть в воздухе.
+	local function avatarArmColor(property: string): Color3
+		local character = Players.LocalPlayer.Character
+		local bodyColors = character and character:FindFirstChildOfClass("BodyColors")
+		if bodyColors then
+			local value = bodyColors[property]
+			if value ~= nil then
+				return value
+			end
+		end
+		return Color3.fromRGB(255, 216, 0)
+	end
+
+	local function makeArm(name: string, position: Vector3, color: Color3)
+		local arm = Instance.new("Part")
+		arm.Name = name
+		arm.Size = Vector3.new(1, 2, 1)
+		arm.CFrame = CFrame.new(position) * CFrame.Angles(math.rad(-18), 0, 0)
+		arm.Anchored = true
+		arm.CanCollide = false
+		arm.CanQuery = false
+		arm.CanTouch = false
+		arm.CastShadow = false
+		arm.Material = Enum.Material.SmoothPlastic
+		arm.Color = color
+		arm.Parent = model
+		return arm
+	end
+
+	if aimLocal then
+		local rear = aimLocal.Position
+		local muzzleLocal = model:GetPivot():ToObjectSpace(built.muzzle.CFrame).Position
+		local leftPos = rear:Lerp(muzzleLocal, 0.58) + Vector3.new(-0.28, -0.3, 0)
+		local rightPos = rear + Vector3.new(0.28, -0.34, 0.12)
+		makeArm("ViewmodelLeftArm", leftPos, avatarArmColor("LeftArmColor3"))
+		makeArm("ViewmodelRightArm", rightPos, avatarArmColor("RightArmColor3"))
+	end
+
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
 	local tunerOk, tunerErr = pcall(GunTuner.start)
 	if not tunerOk then
@@ -193,6 +232,7 @@ function Viewmodel.start(): Handle
 	local lateralSmooth = 0
 	local phase = 0
 	local landDip = 0
+	local jumpKick = 0
 	local kick = 0
 	local shakePitch = 0
 	local shakeYaw = 0
@@ -328,7 +368,7 @@ function Viewmodel.start(): Handle
 	end)
 
 	local function hideCharacter(hidden: boolean)
-		local character = player.Character
+		local character = Players.LocalPlayer.Character
 		if not character then
 			return
 		end
@@ -426,8 +466,12 @@ function Viewmodel.start(): Handle
 					0
 				)
 			end
+			if not state.grounded and wasGrounded then
+				jumpKick = Tuning.ViewmodelJumpKick
+			end
 			wasGrounded = state.grounded
 			landDip += (0 - landDip) * (1 - math.exp(-14 * dt))
+			jumpKick += (0 - jumpKick) * (1 - math.exp(-Tuning.ViewmodelJumpKickRecovery * dt))
 			kick += (0 - kick) * (1 - math.exp(-16 * dt))
 			local shakeDecay = math.exp(-22 * dt)
 			shakePitch *= shakeDecay
@@ -535,10 +579,10 @@ function Viewmodel.start(): Handle
 				* sway
 				* CFrame.new(
 					bobX * bobScale + walkShift * moveScale + lateralSmooth * Tuning.ViewmodelStrafePosition * moveScale,
-					bobY * bobScale + landDip * (1 - aimBlend * 0.45),
+					bobY * bobScale + landDip * (1 - aimBlend * 0.45) - jumpKick * moveScale,
 					0
 				)
-				* CFrame.Angles(airTilt * tiltScale, 0, (lateralLean + walkSway) * tiltScale)
+				* CFrame.Angles(airTilt * tiltScale + jumpKick * 2 * moveScale, 0, (lateralLean + walkSway) * tiltScale)
 				* kickPose
 			pose = pose * CFrame.new():Lerp(slidePose, slideBlend * moveScale)
 			pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend * moveScale)
