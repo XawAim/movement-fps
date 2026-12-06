@@ -79,6 +79,7 @@ function Motor.newState(): State
 		prone = false,
 		proneTime = 0,
 		proneLock = 0,
+		diveRecovery = 0,
 		crouching = false,
 		tacSprintTime = 0,
 		tacSprintCooldown = 0,
@@ -142,7 +143,7 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	local slideCooldown = math.max(state.slideCooldown - clampedDt, 0)
 	local proneTime = math.max(state.proneTime - clampedDt, 0)
 	local proneLock = math.max(state.proneLock - clampedDt, 0)
-	local diveRecovery = math.max(state.diveRecovery - clampedDt, 0)
+	local diveRecovery = math.max((state.diveRecovery or 0) - clampedDt, 0)
 	local diveTime = state.diveTime
 	local diveCooldown = math.max(state.diveCooldown - clampedDt, 0)
 	local tacSprintCooldown = state.tacSprintCooldown
