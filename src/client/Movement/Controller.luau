@@ -66,6 +66,7 @@ local pendingSlide = false
 local pendingDive = false
 local pendingProne = false
 local pendingTac = false
+local aiming = false
 
 local function yawOf(cframe: CFrame): number
 	local look = cframe.LookVector
@@ -276,11 +277,17 @@ local function step(dt: number)
 	if Input.consumeJumpPress() then
 		pendingJump = true
 	end
+	-- В прицеле нельзя начинать слайд/дайв. Если слайд/дайв уже идёт,
+	-- прицелиться в нём можно — это проверяется ниже по состоянию.
 	if Input.consumeSlidePress() then
-		pendingSlide = true
+		if not aiming then
+			pendingSlide = true
+		end
 	end
 	if Input.consumeDivePress() then
-		pendingDive = true
+		if not aiming then
+			pendingDive = true
+		end
 	end
 	if Input.consumeProneToggle() then
 		pendingProne = true
@@ -595,11 +602,16 @@ function Controller.isProne(): boolean
 end
 
 function Controller.setAiming(value: boolean)
+	aiming = value
 	CameraFx.setAiming(value)
 	local current = viewmodel
 	if current then
 		current.setAiming(value)
 	end
+end
+
+function Controller.isAiming(): boolean
+	return aiming
 end
 
 function Controller.kickViewmodel(amount: number)

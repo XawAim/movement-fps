@@ -663,6 +663,12 @@ function WeaponController.start()
 		crosshair.update(dt)
 
 		local sprinting = Controller.isSprinting()
+		if aiming and sprinting then
+			-- Спринт всегда главнее прицела.
+			aiming = false
+			Controller.setAiming(false)
+			crosshair.setVisible(true)
+		end
 		if wasSprinting and not sprinting then
 			sprintBlockUntil = os.clock() + weapon.sprintToFireTime
 		end
