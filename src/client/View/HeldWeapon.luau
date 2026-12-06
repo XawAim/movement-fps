@@ -37,6 +37,17 @@ local function findTemplate(assetName: string): Model?
 			end
 		end
 	end
+
+	-- Если модели перенесли в ReplicatedStorage вручную.
+	for _, descendant in ReplicatedStorage:GetDescendants() do
+		if descendant:IsA("Model") then
+			for _, name in names do
+				if string.lower(descendant.Name) == string.lower(name) then
+					return descendant
+				end
+			end
+		end
+	end
 	return nil
 end
 
