@@ -2,10 +2,10 @@
 -- Клиентский сандбокс-бой: LMB -> FireRequest, ShotResult -> трассер и хитмаркер.
 -- Патроны пока бесконечные; это первый боевой срез.
 
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -74,51 +74,64 @@ function WeaponController.start()
 
 	makeCrosshair(gui)
 
-	local hitmarker = Instance.new("TextLabel")
+	local hitmarker = Instance.new("Frame")
 	hitmarker.Name = "Hitmarker"
 	hitmarker.AnchorPoint = Vector2.new(0.5, 0.5)
 	hitmarker.Position = UDim2.fromScale(0.5, 0.5)
-	hitmarker.Size = UDim2.fromOffset(40, 40)
+	hitmarker.Size = UDim2.fromOffset(28, 28)
 	hitmarker.BackgroundTransparency = 1
-	hitmarker.Font = Enum.Font.GothamBold
-	hitmarker.TextSize = 28
-	hitmarker.Text = "×"
-	hitmarker.TextColor3 = Color3.fromRGB(245, 245, 245)
-	hitmarker.TextTransparency = 1
 	hitmarker.Parent = gui
+
+	local hitScale = Instance.new("UIScale")
+	hitScale.Scale = 1
+	hitScale.Parent = hitmarker
+
+	local hitLines: { Frame } = {}
+	for _, config in
+		{
+			{ offset = Vector2.new(-5, -5), rotation = 45 },
+			{ offset = Vector2.new(5, -5), rotation = -45 },
+			{ offset = Vector2.new(-5, 5), rotation = -45 },
+			{ offset = Vector2.new(5, 5), rotation = 45 },
+		}
+	do
+		local line = Instance.new("Frame")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Position = UDim2.new(0.5, config.offset.X, 0.5, config.offset.Y)
+		line.Size = UDim2.fromOffset(2, 9)
+		line.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+		line.BackgroundTransparency = 1
+		line.BorderSizePixel = 0
+		line.Rotation = config.rotation
+		line.Parent = hitmarker
+		table.insert(hitLines, line)
+	end
 
 	local fireRemote = Remotes.get("FireRequest") :: any
 	local resultRemote = Remotes.get("ShotResult") :: any
 
+	local hitToken = 0
 	local function showHitmarker(headshot: boolean)
-		hitmarker.TextColor3 = if headshot then Color3.fromRGB(255, 92, 74) else Color3.fromRGB(245, 245, 245)
-		hitmarker.TextTransparency = 0
-		task.delay(0.12, function()
-			hitmarker.TextTransparency = 1
-		end)
-	end
+		hitToken += 1
+		local token = hitToken
+		local color = if headshot then Color3.fromRGB(255, 92, 74) else Color3.fromRGB(245, 245, 245)
 
-	local function showTracer(origin: Vector3, point: Vector3)
-		local delta = point - origin
-		local distance = delta.Magnitude
-		if distance < 0.1 then
-			return
+		hitScale.Scale = 1
+		for _, line in hitLines do
+			line.BackgroundColor3 = color
+			line.BackgroundTransparency = 0
 		end
+		TweenService:Create(hitScale, TweenInfo.new(0.12), { Scale = 1.35 }):Play()
 
-		local tracer = Instance.new("Part")
-		tracer.Name = "Tracer"
-		tracer.Anchored = true
-		tracer.CanCollide = false
-		tracer.CanQuery = false
-		tracer.CanTouch = false
-		tracer.CastShadow = false
-		tracer.Material = Enum.Material.Neon
-		tracer.Color = Color3.fromRGB(255, 210, 120)
-		tracer.Transparency = 0.25
-		tracer.Size = Vector3.new(0.05, 0.05, distance)
-		tracer.CFrame = CFrame.lookAt(origin + delta * 0.5, point)
-		tracer.Parent = Workspace
-		Debris:AddItem(tracer, 0.06)
+		task.delay(0.12, function()
+			if token ~= hitToken then
+				return
+			end
+			for _, line in hitLines do
+				line.BackgroundTransparency = 1
+			end
+			hitScale.Scale = 1
+		end)
 	end
 
 	resultRemote.OnClientEvent:Connect(function(payload: any)
@@ -127,13 +140,6 @@ function WeaponController.start()
 		end
 		if (tonumber(payload.damage) or 0) > 0 then
 			showHitmarker(payload.headshot == true)
-		end
-		local point = payload.point
-		if type(point) == "table" then
-			local camera = Workspace.CurrentCamera
-			if camera then
-				showTracer(camera.CFrame.Position, Vector3.new(point.x, point.y, point.z))
-			end
 		end
 	end)
 

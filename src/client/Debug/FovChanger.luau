@@ -28,6 +28,8 @@ function FovChanger.start()
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 5
+	gui.Enabled = false
+	UserInputService.MouseIconEnabled = false
 
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0, 1)
@@ -208,6 +210,7 @@ function FovChanger.start()
 		local key = input.KeyCode
 		if key == Enum.KeyCode.F3 then
 			gui.Enabled = not gui.Enabled
+			UserInputService.MouseIconEnabled = gui.Enabled
 		elseif key == Enum.KeyCode.Minus then
 			FovConfig.add(-FovConfig.Step)
 			update()
