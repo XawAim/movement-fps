@@ -1,13 +1,13 @@
 --!strict
 -- Живые настройки viewmodel. Меняются в Play через GunTuner.
 local WeaponViewConfig = {
-	Offset = Vector3.new(0.4, -0.34, -1.25),
-	Rotation = Vector3.new(0, math.rad(4), 0),
-	Scale = 0.55,
+	Offset = Vector3.new(0.49, -0.8, -1.25),
+	Rotation = Vector3.new(math.rad(-0.5), math.rad(-190), 0),
+	Scale = 1.4,
 	AimOffset = Vector3.new(-0.41, 0.11, 0.1),
-	AimRotation = Vector3.new(0, math.rad(-4), 0),
+	AimRotation = Vector3.new(0, math.rad(-179.5), 0),
 	AimPointBack = 0.2,
-	AimPointFine = Vector3.new(0, 0, 0),
+	AimPointFine = Vector3.new(0, -0.045, 0),
 }
 
 return WeaponViewConfig
