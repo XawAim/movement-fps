@@ -197,10 +197,12 @@ function Viewmodel.start(): Handle
 		-- Правая — на заднюю рукоять, левая — на цевьё.
 		-- Локальный X зеркалится из-за разворота оружия: правая рука
 		-- визуально справа идёт к задней рукояти, левая — к цевью.
-		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.05, -0.5, 0.16)
+		local back = (rear - muzzleLocal).Unit
+		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.05, -0.5, 0)
 		local leftHand = rear:Lerp(muzzleLocal, 0.56) + Vector3.new(0.05, -0.44, 0)
-		local rightShoulder = rightHand + Vector3.new(-0.42, 0.28, 0.52)
-		local leftShoulder = leftHand + Vector3.new(0.42, 0.28, 0.52)
+		-- Плечи всегда со стороны приклада, независимо от разворота модели.
+		local rightShoulder = rightHand + back * 0.55 + Vector3.new(-0.42, 0.28, 0)
+		local leftShoulder = leftHand + back * 0.55 + Vector3.new(0.42, 0.28, 0)
 		makeArm("ViewmodelLeftArm", "Left Arm", leftHand, leftShoulder, avatarArmColor("LeftArmColor3"))
 		makeArm("ViewmodelRightArm", "Right Arm", rightHand, rightShoulder, avatarArmColor("RightArmColor3"))
 	end
@@ -232,12 +234,18 @@ function Viewmodel.start(): Handle
 
 	local slidePose = CFrame.new(0, -0.055, 0.06) * CFrame.Angles(math.rad(2), 0, math.rad(14))
 	-- Спринт отводит приклад вниз/вперёд, а не в лицо.
-	local sprintPose = CFrame.new(-0.06, -0.07, -0.12) * CFrame.Angles(math.rad(2), math.rad(-16), math.rad(2))
-	local tacSprintPose = CFrame.new(-0.03, -0.04, -0.06) * CFrame.Angles(math.rad(1), math.rad(-8), 0)
+	local sprintPose = CFrame.new(-0.06, -0.07, -0.12) * CFrame.Angles(math.rad(2), math.rad(16), math.rad(2))
+	local tacSprintPose = CFrame.new(-0.03, -0.04, -0.06) * CFrame.Angles(math.rad(1), math.rad(8), 0)
 	local crouchPose = CFrame.new(0, -0.035, 0.02) * CFrame.Angles(math.rad(2), 0, 0)
 	local divePose = CFrame.new(0, -0.14, 0.14) * CFrame.Angles(math.rad(-22), 0, math.rad(11))
 	local pronePose = CFrame.new(0, -0.11, 0.08) * CFrame.Angles(math.rad(-10), 0, 0)
 	local mantlePose = CFrame.new(0, -0.025, 0.06) * CFrame.Angles(math.rad(6), 0, 0)
+
+	local function catmullRom(a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: number): Vector3
+		local t2 = t * t
+		local t3 = t2 * t
+		return 0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+	end
 
 	local sway = CFrame.new()
 	local swayPitch = 0
@@ -543,15 +551,31 @@ function Viewmodel.start(): Handle
 					local alpha = if timeEnd > timeStart
 						then math.clamp((actionTime - timeStart) / (timeEnd - timeStart), 0, 1)
 						else 0
-					-- Сглаживаем вход/выход между ключами, чтобы магазин
-					-- и осмотр не дёргались на линейной интерполяции.
-					alpha = alpha * alpha * (3 - 2 * alpha)
-					local offsetA = previous[2] :: Vector3
-					local offsetB = nextKey[2] :: Vector3
-					local rotationA = previous[3] :: Vector3
-					local rotationB = nextKey[3] :: Vector3
-					local offset = offsetA:Lerp(offsetB, alpha)
-					local rotation = rotationA:Lerp(rotationB, alpha)
+					local keyIndex = 1
+					for index = 2, #keys do
+						keyIndex = index - 1
+						if actionTime <= keys[index][1] then
+							break
+						end
+					end
+					local key0 = keys[math.max(keyIndex - 1, 1)]
+					local key1 = keys[keyIndex]
+					local key2 = keys[math.min(keyIndex + 1, #keys)]
+					local key3 = keys[math.min(keyIndex + 2, #keys)]
+					local offset = catmullRom(
+						key0[2] :: Vector3,
+						key1[2] :: Vector3,
+						key2[2] :: Vector3,
+						key3[2] :: Vector3,
+						alpha
+					)
+					local rotation = catmullRom(
+						key0[3] :: Vector3,
+						key1[3] :: Vector3,
+						key2[3] :: Vector3,
+						key3[3] :: Vector3,
+						alpha
+					)
 					actionPose = CFrame.new(offset) * CFrame.fromEulerAnglesXYZ(rotation.X, rotation.Y, rotation.Z)
 				end
 			end
