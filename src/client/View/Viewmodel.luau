@@ -203,6 +203,8 @@ function Viewmodel.start(): Handle
 			arm = block
 		end
 		arm.Name = name
+		arm.Transparency = 0
+		arm.LocalTransparencyModifier = 0
 		arm.Anchored = true
 		arm.CanCollide = false
 		arm.CanQuery = false

@@ -433,7 +433,7 @@ local function step(dt: number)
 	if not mantling and not wasDiving and grounded and not wasGrounded and vertical < -20 then
 		local landingImpulse = math.clamp(-vertical * Tuning.LandingKickScale, 0, Tuning.LandingKickMax)
 		if CameraFx.getAimBlend() > 0.5 then
-			landingImpulse *= 0.6
+			landingImpulse *= 0.35
 		end
 		CameraFx.impulse(landingImpulse)
 		if -vertical >= Tuning.HardLandingSpeed then
