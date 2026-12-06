@@ -111,6 +111,44 @@ function WeaponController.start()
 
 	local crosshair = makeCrosshair(gui)
 
+	local patternFolder = Instance.new("Folder")
+	patternFolder.Name = "PatternMarks"
+	patternFolder.Parent = Workspace
+
+	local patternMarks: { BasePart } = {}
+
+	local function addPatternMark(point: Vector3)
+		local mark = Instance.new("Part")
+		mark.Name = "PatternMark"
+		mark.Anchored = true
+		mark.CanCollide = false
+		mark.CanQuery = false
+		mark.CanTouch = false
+		mark.CastShadow = false
+		mark.Material = Enum.Material.Neon
+		mark.Color = Color3.fromRGB(255, 190, 90)
+		mark.Transparency = 0.05
+		mark.Shape = Enum.PartType.Ball
+		mark.Size = Vector3.new(0.09, 0.09, 0.09)
+		mark.CFrame = CFrame.new(point)
+		mark.Parent = patternFolder
+		table.insert(patternMarks, mark)
+
+		if #patternMarks > 250 then
+			local oldest = table.remove(patternMarks, 1)
+			if oldest then
+				oldest:Destroy()
+			end
+		end
+	end
+
+	local function clearPatternMarks()
+		for _, mark in patternMarks do
+			mark:Destroy()
+		end
+		table.clear(patternMarks)
+	end
+
 	local hitmarker = Instance.new("Frame")
 	hitmarker.Name = "Hitmarker"
 	hitmarker.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -302,7 +340,11 @@ function WeaponController.start()
 				elseif camera then camera.CFrame.Position
 				else Vector3.zero
 			showTracer(origin, hitPoint)
-			showImpact(hitPoint, payload.headshot == true)
+			if payload.hitPart == "PatternWall" then
+				addPatternMark(hitPoint)
+			else
+				showImpact(hitPoint, payload.headshot == true)
+			end
 		end
 	end)
 
@@ -353,6 +395,8 @@ function WeaponController.start()
 			aiming = true
 			Controller.setAiming(true)
 			crosshair.setVisible(false)
+		elseif input.KeyCode == Enum.KeyCode.F7 then
+			clearPatternMarks()
 		end
 	end)
 

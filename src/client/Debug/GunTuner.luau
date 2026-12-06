@@ -1,7 +1,7 @@
 --!strict
 -- Панель подгонки viewmodel. Только dev.
--- F4 — скрыть/показать. Стрелки X/Y, PageUp/PageDown Z,
--- I/K поворот X, J/L Y, U/O Z, [ ] масштаб.
+-- F4 — скрыть/показать. F6 — режим HIP / ADS.
+-- Стрелки X/Y, PageUp/PageDown Z, I/K X, J/L Y, U/O Z, [ ] масштаб (HIP).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,7 @@ local WeaponViewConfig = require(script.Parent.Parent:WaitForChild("View"):WaitF
 
 local GunTuner = {}
 local started = false
+local aimMode = false
 
 function GunTuner.start()
 	if started or Config.Environment ~= "dev" then
@@ -52,16 +53,17 @@ function GunTuner.start()
 	label.Parent = panel
 
 	local function format(): string
-		local o = WeaponViewConfig.Offset
-		local r = WeaponViewConfig.Rotation
+		local o = if aimMode then WeaponViewConfig.AimOffset else WeaponViewConfig.Offset
+		local r = if aimMode then WeaponViewConfig.AimRotation else WeaponViewConfig.Rotation
 		return string.format(
-			"VIEWMODEL  F4 hide\n"
+			"VIEWMODEL  F4 hide  F6 mode\n"
+				.. "MODE: %s  (hold RMB to preview)\n"
 				.. "offset  x %.2f  y %.2f  z %.2f\n"
 				.. "rot     x %.0f  y %.0f  z %.0f\n"
-				.. "scale   %.2f\n"
+				.. "scale   %.2f (HIP)\n"
 				.. "arrows X/Y  PgUp/PgDn Z\n"
-				.. "I/K X  J/L Y  U/O Z  [ ] scale\n"
-				.. "R reload  F inspect",
+				.. "I/K X  J/L Y  U/O Z  [ ] scale",
+			if aimMode then "ADS" else "HIP",
 			o.X,
 			o.Y,
 			o.Z,
@@ -70,6 +72,30 @@ function GunTuner.start()
 			math.deg(r.Z),
 			WeaponViewConfig.Scale
 		)
+	end
+
+	local function getOffset(): Vector3
+		return if aimMode then WeaponViewConfig.AimOffset else WeaponViewConfig.Offset
+	end
+
+	local function setOffset(value: Vector3)
+		if aimMode then
+			WeaponViewConfig.AimOffset = value
+		else
+			WeaponViewConfig.Offset = value
+		end
+	end
+
+	local function getRotation(): Vector3
+		return if aimMode then WeaponViewConfig.AimRotation else WeaponViewConfig.Rotation
+	end
+
+	local function setRotation(value: Vector3)
+		if aimMode then
+			WeaponViewConfig.AimRotation = value
+		else
+			WeaponViewConfig.Rotation = value
+		end
 	end
 
 	label.Text = format()
@@ -86,35 +112,39 @@ function GunTuner.start()
 		if key == Enum.KeyCode.F4 then
 			panel.Visible = not panel.Visible
 			return
+		elseif key == Enum.KeyCode.F6 then
+			aimMode = not aimMode
+			label.Text = format()
+			return
 		end
 
 		if key == Enum.KeyCode.Left then
-			WeaponViewConfig.Offset += Vector3.new(-step, 0, 0)
+			setOffset(getOffset() + Vector3.new(-step, 0, 0))
 		elseif key == Enum.KeyCode.Right then
-			WeaponViewConfig.Offset += Vector3.new(step, 0, 0)
+			setOffset(getOffset() + Vector3.new(step, 0, 0))
 		elseif key == Enum.KeyCode.Up then
-			WeaponViewConfig.Offset += Vector3.new(0, step, 0)
+			setOffset(getOffset() + Vector3.new(0, step, 0))
 		elseif key == Enum.KeyCode.Down then
-			WeaponViewConfig.Offset += Vector3.new(0, -step, 0)
+			setOffset(getOffset() + Vector3.new(0, -step, 0))
 		elseif key == Enum.KeyCode.PageUp then
-			WeaponViewConfig.Offset += Vector3.new(0, 0, -step)
+			setOffset(getOffset() + Vector3.new(0, 0, -step))
 		elseif key == Enum.KeyCode.PageDown then
-			WeaponViewConfig.Offset += Vector3.new(0, 0, step)
+			setOffset(getOffset() + Vector3.new(0, 0, step))
 		elseif key == Enum.KeyCode.I then
-			WeaponViewConfig.Rotation += Vector3.new(rotStep, 0, 0)
+			setRotation(getRotation() + Vector3.new(rotStep, 0, 0))
 		elseif key == Enum.KeyCode.K then
-			WeaponViewConfig.Rotation -= Vector3.new(rotStep, 0, 0)
+			setRotation(getRotation() - Vector3.new(rotStep, 0, 0))
 		elseif key == Enum.KeyCode.J then
-			WeaponViewConfig.Rotation += Vector3.new(0, rotStep, 0)
+			setRotation(getRotation() + Vector3.new(0, rotStep, 0))
 		elseif key == Enum.KeyCode.L then
-			WeaponViewConfig.Rotation -= Vector3.new(0, rotStep, 0)
+			setRotation(getRotation() - Vector3.new(0, rotStep, 0))
 		elseif key == Enum.KeyCode.U then
-			WeaponViewConfig.Rotation += Vector3.new(0, 0, rotStep)
+			setRotation(getRotation() + Vector3.new(0, 0, rotStep))
 		elseif key == Enum.KeyCode.O then
-			WeaponViewConfig.Rotation -= Vector3.new(0, 0, rotStep)
-		elseif key == Enum.KeyCode.LeftBracket then
+			setRotation(getRotation() - Vector3.new(0, 0, rotStep))
+		elseif key == Enum.KeyCode.LeftBracket and not aimMode then
 			WeaponViewConfig.Scale = math.max(0.3, WeaponViewConfig.Scale - 0.05)
-		elseif key == Enum.KeyCode.RightBracket then
+		elseif key == Enum.KeyCode.RightBracket and not aimMode then
 			WeaponViewConfig.Scale = math.min(2, WeaponViewConfig.Scale + 0.05)
 		else
 			return

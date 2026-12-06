@@ -76,11 +76,23 @@ local function targetDummy(x: number, z: number)
 	local model = Instance.new("Model")
 	model.Name = "TargetDummy"
 
-	local body = part("Body", Vector3.new(4, 6, 2), CFrame.new(x, 3.6, z), ACCENT, Enum.Material.Metal)
+	local body = part("Body", Vector3.new(4, 4, 2), CFrame.new(x, 4.6, z), ACCENT, Enum.Material.Metal)
 	body.Parent = model
 
 	local head = part("Head", Vector3.new(2, 2, 2), CFrame.new(x, 7.6, z), MARK, Enum.Material.Metal)
 	head.Parent = model
+
+	for _, side in { { name = "LeftArm", x = -2.6 }, { name = "RightArm", x = 2.6 } } do
+		local arm =
+			part(side.name, Vector3.new(1.2, 4, 1.2), CFrame.new(x + side.x, 4.6, z), PLATFORM, Enum.Material.Metal)
+		arm.Parent = model
+	end
+
+	for _, side in { { name = "LeftLeg", x = -1.1 }, { name = "RightLeg", x = 1.1 } } do
+		local leg =
+			part(side.name, Vector3.new(1.6, 2.6, 1.6), CFrame.new(x + side.x, 1.9, z), PLATFORM, Enum.Material.Metal)
+		leg.Parent = model
+	end
 
 	model.PrimaryPart = body
 	model:SetAttribute("TargetHealth", 100)
@@ -146,6 +158,17 @@ for _, z in { -30, -42, -54 } do
 	targetDummy(-14, z)
 end
 sign("SHOOT", Vector3.new(-14, 9, -30))
+
+-- Стена для просмотра паттерна отдачи. F7 на клиенте очищает отметины.
+part(
+	"PatternWall",
+	Vector3.new(8, 16, 0.4),
+	CFrame.new(40, 8.6, -30),
+	Color3.fromRGB(26, 28, 34),
+	Enum.Material.SmoothPlastic,
+	false
+)
+sign("PATTERN WALL\nF7 CLEAR", Vector3.new(40, 18, -30))
 
 -- Прямая: метка каждые 10 студов, подпись каждые 50.
 for i = 1, 20 do
