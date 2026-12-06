@@ -177,7 +177,7 @@ function Viewmodel.start(): Handle
 		end
 		local center = (hand + shoulder) * 0.5
 		local length = (hand - shoulder).Magnitude
-		arm.Size = Vector3.new(0.18, 0.18, length * 0.82)
+		arm.Size = Vector3.new(0.12, 0.12, length * 0.8)
 		-- Тонкая рука идёт от плеча к точке хвата на оружии.
 		arm.CFrame = CFrame.lookAt(center, hand)
 		arm.Name = name
@@ -197,10 +197,10 @@ function Viewmodel.start(): Handle
 		-- Правая — на заднюю рукоять, левая — на цевьё.
 		-- Локальный X зеркалится из-за разворота оружия: правая рука
 		-- визуально справа идёт к задней рукояти, левая — к цевью.
-		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.14, -0.32, 0)
-		local leftHand = rear:Lerp(muzzleLocal, 0.58) + Vector3.new(0.12, -0.3, 0)
-		local rightShoulder = rear + Vector3.new(-0.72, 0.02, 0.68)
-		local leftShoulder = rear + Vector3.new(0.72, 0.02, 0.68)
+		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.05, -0.5, 0.16)
+		local leftHand = rear:Lerp(muzzleLocal, 0.56) + Vector3.new(0.05, -0.44, 0)
+		local rightShoulder = rightHand + Vector3.new(-0.42, 0.28, 0.52)
+		local leftShoulder = leftHand + Vector3.new(0.42, 0.28, 0.52)
 		makeArm("ViewmodelLeftArm", "Left Arm", leftHand, leftShoulder, avatarArmColor("LeftArmColor3"))
 		makeArm("ViewmodelRightArm", "Right Arm", rightHand, rightShoulder, avatarArmColor("RightArmColor3"))
 	end
@@ -231,8 +231,9 @@ function Viewmodel.start(): Handle
 	}
 
 	local slidePose = CFrame.new(0, -0.055, 0.06) * CFrame.Angles(math.rad(2), 0, math.rad(14))
-	local sprintPose = CFrame.new(-0.035, 0.02, 0.03) * CFrame.Angles(math.rad(4), math.rad(-8), math.rad(2))
-	local tacSprintPose = CFrame.new(-0.015, 0.01, 0.02) * CFrame.Angles(math.rad(2), math.rad(-3), 0)
+	-- Спринт отводит приклад вниз/вперёд, а не в лицо.
+	local sprintPose = CFrame.new(-0.06, -0.07, -0.12) * CFrame.Angles(math.rad(2), math.rad(-16), math.rad(2))
+	local tacSprintPose = CFrame.new(-0.03, -0.04, -0.06) * CFrame.Angles(math.rad(1), math.rad(-8), 0)
 	local crouchPose = CFrame.new(0, -0.035, 0.02) * CFrame.Angles(math.rad(2), 0, 0)
 	local divePose = CFrame.new(0, -0.14, 0.14) * CFrame.Angles(math.rad(-22), 0, math.rad(11))
 	local pronePose = CFrame.new(0, -0.11, 0.08) * CFrame.Angles(math.rad(-10), 0, 0)
@@ -460,6 +461,7 @@ function Viewmodel.start(): Handle
 			-- Плавные переходы поз.
 			local groundedSprint = state.grounded
 				and state.sprinting
+				and state.speed > Tuning.WalkSpeed + 1
 				and not state.sliding
 				and not state.prone
 				and not state.mantling
