@@ -36,6 +36,37 @@ local function sendResult(player: Player, payload: any)
 	remote:FireClient(player, result)
 end
 
+local function sendDamage(
+	player: Player,
+	weapon: any,
+	hit: RaycastResult,
+	damage: number,
+	headshot: boolean,
+	hitPart: string,
+	remainingHealth: number
+)
+	local victim = Players:GetPlayerFromCharacter(hit.Instance:FindFirstAncestorOfClass("Model") or hit.Instance.Parent)
+	if not victim then
+		return
+	end
+	local attackerRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local sourcePosition = if attackerRoot and attackerRoot:IsA("BasePart") then attackerRoot.Position else Vector3.zero
+	Remotes.get("DamageEvent"):FireClient(victim, {
+		version = Contracts.VERSION,
+		eventId = string.format("%d-%d-%d", player.UserId, victim.UserId, os.clock() * 1000),
+		serverTime = os.clock(),
+		attackerUserId = player.UserId,
+		victimUserId = victim.UserId,
+		weaponId = weapon.id,
+		amount = damage,
+		hitPart = hitPart,
+		headshot = headshot,
+		point = { x = hit.Position.X, y = hit.Position.Y, z = hit.Position.Z },
+		sourcePosition = { x = sourcePosition.X, y = sourcePosition.Y, z = sourcePosition.Z },
+		remainingHealth = remainingHealth,
+	})
+end
+
 local function downTarget(model: Model)
 	if model:GetAttribute("TargetDown") == true then
 		return
@@ -233,6 +264,7 @@ local function onFireRequest(player: Player, payload: any)
 
 	if hitHumanoid and model ~= character and hitHumanoid.Health > 0 then
 		hitHumanoid:TakeDamage(damage)
+		sendDamage(player, weapon, hit, damage, headshot, hitPartName, hitHumanoid.Health)
 	elseif model then
 		local targetHealth = model:GetAttribute("TargetHealth")
 		if targetHealth ~= nil then

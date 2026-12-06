@@ -43,6 +43,13 @@ RemoteSchema.Definitions = {
 		burst = 30,
 		validate = Contracts.ShotResult.validate,
 	},
+	DamageEvent = {
+		name = "DamageEvent",
+		reliable = true,
+		ratePerSecond = 20,
+		burst = 30,
+		validate = Contracts.DamageEvent.validate,
+	},
 	MatchState = {
 		name = "MatchState",
 		reliable = true,

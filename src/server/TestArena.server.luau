@@ -71,26 +71,28 @@ local function sign(text: string, position: Vector3)
 	label.Parent = billboard
 end
 
--- Мишень для боевого сандбокса: тело + голова, здоровье на модели.
+-- Классический Roblox noob как мишень: R6-пропорции, без Humanoid.
+local NOOB_YELLOW = Color3.fromRGB(255, 216, 0)
+local NOOB_BLUE = Color3.fromRGB(0, 85, 255)
+local NOOB_GREEN = Color3.fromRGB(0, 170, 90)
+
 local function targetDummy(x: number, z: number)
 	local model = Instance.new("Model")
 	model.Name = "TargetDummy"
 
-	local body = part("Body", Vector3.new(4, 4, 2), CFrame.new(x, 4.6, z), ACCENT, Enum.Material.Metal)
+	local body = part("Torso", Vector3.new(2, 2, 1), CFrame.new(x, 3.3, z), NOOB_BLUE)
 	body.Parent = model
 
-	local head = part("Head", Vector3.new(2, 2, 2), CFrame.new(x, 7.6, z), MARK, Enum.Material.Metal)
+	local head = part("Head", Vector3.new(1.8, 1.8, 1.8), CFrame.new(x, 5.2, z), NOOB_YELLOW)
 	head.Parent = model
 
-	for _, side in { { name = "LeftArm", x = -2.6 }, { name = "RightArm", x = 2.6 } } do
-		local arm =
-			part(side.name, Vector3.new(1.2, 4, 1.2), CFrame.new(x + side.x, 4.6, z), PLATFORM, Enum.Material.Metal)
+	for _, side in { { name = "LeftArm", x = -1.5 }, { name = "RightArm", x = 1.5 } } do
+		local arm = part(side.name, Vector3.new(1, 2, 1), CFrame.new(x + side.x, 3.3, z), NOOB_YELLOW)
 		arm.Parent = model
 	end
 
-	for _, side in { { name = "LeftLeg", x = -1.1 }, { name = "RightLeg", x = 1.1 } } do
-		local leg =
-			part(side.name, Vector3.new(1.6, 2.6, 1.6), CFrame.new(x + side.x, 1.9, z), PLATFORM, Enum.Material.Metal)
+	for _, side in { { name = "LeftLeg", x = -0.55 }, { name = "RightLeg", x = 0.55 } } do
+		local leg = part(side.name, Vector3.new(1, 2, 1), CFrame.new(x + side.x, 1.6, z), NOOB_GREEN)
 		leg.Parent = model
 	end
 

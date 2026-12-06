@@ -63,6 +63,8 @@ export type DamageEvent = {
 	hitPart: string,
 	headshot: boolean,
 	point: Vec3,
+	sourcePosition: Vec3,
+	remainingHealth: number,
 }
 
 export type WeaponDefinition = {
@@ -310,6 +312,12 @@ function Contracts.DamageEvent.validate(payload: any): (boolean, string?)
 	end
 	if not isVec3(payload.point) then
 		return fail("DamageEvent.point must be Vec3")
+	end
+	if not isVec3(payload.sourcePosition) then
+		return fail("DamageEvent.sourcePosition must be Vec3")
+	end
+	if not isFiniteNumber(payload.remainingHealth) or payload.remainingHealth < 0 then
+		return fail("DamageEvent.remainingHealth must be non-negative")
 	end
 	return ok()
 end

@@ -75,6 +75,8 @@ return function(Framework)
 			hitPart = "Head",
 			headshot = true,
 			point = { x = 0, y = 0, z = 0 },
+			sourcePosition = { x = 1, y = 0, z = 0 },
+			remainingHealth = 0,
 		}
 		Framework.falsy(Contracts.DamageEvent.validate(payload))
 		payload.amount = 36

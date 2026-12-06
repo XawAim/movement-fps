@@ -19,6 +19,8 @@
 | `hitPart` | string | часть тела |
 | `headshot` | boolean | множитель |
 | `point` | Vec3 | точка попадания |
+| `sourcePosition` | Vec3 | позиция атакующего для индикатора направления |
+| `remainingHealth` | number ≥ 0 | остаток HP после урона |
 
 ## Инварианты
 

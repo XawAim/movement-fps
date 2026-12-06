@@ -94,6 +94,18 @@ function CameraFx.addRecoil(pitch: number, yaw: number, recovery: number)
 	recoilRecovery = math.max(recovery, 1)
 end
 
+function CameraFx.flinch(strength: number, horizontal: number, adsScale: number)
+	local pitch = math.rad(1.5) * strength * adsScale
+	local yaw = math.rad(0.9) * strength * adsScale * horizontal
+	CameraFx.addRecoil(pitch, yaw, 7)
+	CameraFx.addScreenShake(
+		0.02 * strength * adsScale,
+		0.02 * strength * adsScale,
+		math.rad(0.5) * strength * adsScale,
+		18
+	)
+end
+
 function CameraFx.addScreenShake(x: number, y: number, roll: number, recovery: number)
 	shakeX = math.clamp(shakeX + x, -0.25, 0.25)
 	shakeY = math.clamp(shakeY + y, -0.25, 0.25)
