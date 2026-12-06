@@ -53,7 +53,7 @@ function GunTuner.start()
 	label.Parent = panel
 
 	local function format(): string
-		local o = if aimMode then WeaponViewConfig.AimOffset else WeaponViewConfig.Offset
+		local o = if aimMode then WeaponViewConfig.AimPointFine else WeaponViewConfig.Offset
 		local r = if aimMode then WeaponViewConfig.AimRotation else WeaponViewConfig.Rotation
 		return string.format(
 			"VIEWMODEL  F4 hide  F6 mode\n"
@@ -77,12 +77,12 @@ function GunTuner.start()
 	end
 
 	local function getOffset(): Vector3
-		return if aimMode then WeaponViewConfig.AimOffset else WeaponViewConfig.Offset
+		return if aimMode then WeaponViewConfig.AimPointFine else WeaponViewConfig.Offset
 	end
 
 	local function setOffset(value: Vector3)
 		if aimMode then
-			WeaponViewConfig.AimOffset = value
+			WeaponViewConfig.AimPointFine = value
 		else
 			WeaponViewConfig.Offset = value
 		end
@@ -117,6 +117,8 @@ function GunTuner.start()
 		)
 		print(string.format("\tScale = %.2f,", WeaponViewConfig.Scale))
 		print(string.format("\tAimOffset = Vector3.new(%.3f, %.3f, %.3f),", ao.X, ao.Y, ao.Z))
+		local af = WeaponViewConfig.AimPointFine
+		print(string.format("\tAimPointFine = Vector3.new(%.3f, %.3f, %.3f),", af.X, af.Y, af.Z))
 		print(
 			string.format(
 				"\tAimRotation = Vector3.new(math.rad(%.1f), math.rad(%.1f), math.rad(%.1f)),",

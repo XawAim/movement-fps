@@ -74,9 +74,9 @@ function Viewmodel.start(): Handle
 		)
 	end
 
-	local built = HeldWeapon.build()
+	local built = HeldWeapon.build("BerettaARX")
 	if not built then
-		warn("[Viewmodel] HoneyBadger asset not found; weapon viewmodel disabled")
+		warn("[Viewmodel] BerettaARX asset not found; weapon viewmodel disabled")
 		local placeholder = Instance.new("Part")
 		placeholder.Name = "MuzzlePoint"
 		placeholder.Transparency = 1
@@ -96,7 +96,12 @@ function Viewmodel.start(): Handle
 
 	local model = built.model
 	local muzzle = built.muzzle
-	local currentScale = 1
+	local currentScale = WeaponViewConfig.Scale
+	model:ScaleTo(currentScale)
+	local aimLocal: CFrame? = nil
+	if built.aimPoint then
+		aimLocal = model:GetPivot():ToObjectSpace(built.aimPoint.CFrame)
+	end
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
 	local tunerOk, tunerErr = pcall(GunTuner.start)
@@ -364,6 +369,9 @@ function Viewmodel.start(): Handle
 			if WeaponViewConfig.Scale ~= currentScale then
 				model:ScaleTo(WeaponViewConfig.Scale / currentScale)
 				currentScale = WeaponViewConfig.Scale
+				if built.aimPoint then
+					aimLocal = model:GetPivot():ToObjectSpace(built.aimPoint.CFrame)
+				end
 			end
 
 			local actionPose = CFrame.new()
@@ -403,12 +411,24 @@ function Viewmodel.start(): Handle
 			local moveScale = 1 - aimBlend
 			local bobScale = 1 - aimBlend
 			local tiltScale = 1 - aimBlend
-			local aimPose = CFrame.new(WeaponViewConfig.AimOffset)
-				* CFrame.Angles(
-					WeaponViewConfig.AimRotation.X,
-					WeaponViewConfig.AimRotation.Y,
-					WeaponViewConfig.AimRotation.Z
-				)
+			local aimPose
+			if aimLocal then
+				local target = CFrame.new(0, 0, -WeaponViewConfig.AimPointBack)
+					* CFrame.Angles(
+						WeaponViewConfig.AimRotation.X,
+						WeaponViewConfig.AimRotation.Y,
+						WeaponViewConfig.AimRotation.Z
+					)
+					* CFrame.new(WeaponViewConfig.AimPointFine)
+				aimPose = configPose():Inverse() * target * aimLocal:Inverse()
+			else
+				aimPose = CFrame.new(WeaponViewConfig.AimOffset)
+					* CFrame.Angles(
+						WeaponViewConfig.AimRotation.X,
+						WeaponViewConfig.AimRotation.Y,
+						WeaponViewConfig.AimRotation.Z
+					)
+			end
 			-- Дыхание в ADS: плавное, не зависит от ввода и не дёргается при стрейфе.
 			local swayClock = os.clock()
 			local adsSway = CFrame.new(math.sin(swayClock * 1.3) * 0.0015, math.cos(swayClock * 1.7) * 0.001, 0)

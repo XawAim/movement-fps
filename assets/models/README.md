@@ -12,3 +12,11 @@
 `~/Downloads/fennec_assets_archive/` — они не используются в текущей сборке.
 Причина: Fennec-модель с руками в Roblox требует ручной Blender-сборки
 и не является готовым viewmodel-ассетом.
+
+## BerettaARX
+
+- `beretta_arx/BerettaARX.rbxm` — импортированная viewmodel-модель.
+- Части: `Receiver`, `Parts`, `Barrel`, `Stock`, `Magazine`, `RearSight`, `FrontSight`.
+- `AimPoint` — невидимый маркер в центре заднего прицела для ADS.
+- `MuzzlePoint` — точка среза ствола для вспышки.
+- Источник: Sketchfab, авторская модель; использовать по разрешению автора.

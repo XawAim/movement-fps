@@ -11,6 +11,9 @@
     "$className": "Folder",
     "HoneyBadger": {
      "$path": "assets/models/honey_badger/HoneyBadger.rbxm"
+    },
+    "BerettaARX": {
+     "$path": "assets/models/beretta_arx/BerettaARX.rbxm"
     }
    }
   },

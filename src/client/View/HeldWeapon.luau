@@ -68,7 +68,10 @@ local OPTIONAL_PARTS = {
 	"bullet",
 }
 
-local function stripOptionalParts(model: Model)
+local function stripOptionalParts(model: Model, preserve: boolean)
+	if preserve then
+		return
+	end
 	local parts: { BasePart } = {}
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -101,6 +104,7 @@ export type Built = {
 	model: Model,
 	receiver: BasePart,
 	muzzle: BasePart,
+	aimPoint: BasePart?,
 }
 
 local HeldWeapon = {}
@@ -132,13 +136,16 @@ function HeldWeapon.build(assetName: string?): Built?
 		return nil
 	end
 
+	local preserveAttachments = string.find(string.lower(template.Name), "arx", 1, true) ~= nil
+		or string.find(string.lower(template.Name), "beretta", 1, true) ~= nil
+
 	local before = 0
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			before += 1
 		end
 	end
-	stripOptionalParts(model)
+	stripOptionalParts(model, preserveAttachments)
 	local after = 0
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -174,9 +181,8 @@ function HeldWeapon.build(assetName: string?): Built?
 	end
 
 	model:PivotTo(CFrame.new())
-	-- Дефолтный HoneyBadger приходит стволом назад; разворачиваем вокруг
-	-- вертикальной оси, не меняя точку крепления.
-	if template.Name == "HoneyBadger" then
+	-- HoneyBadger и ARX приходят стволом назад после авто-ориентации.
+	if template.Name == "HoneyBadger" or preserveAttachments then
 		model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.pi, 0))
 	end
 
@@ -198,18 +204,35 @@ function HeldWeapon.build(assetName: string?): Built?
 			tostring(finalSize)
 		)
 	)
-	local muzzle = Instance.new("Part")
-	muzzle.Name = "MuzzlePoint"
-	muzzle.Size = Vector3.new(0.02, 0.02, 0.02)
-	muzzle.Transparency = 1
-	muzzle.CFrame = CFrame.new(0, 0.02, -finalSize.Z * 0.5)
-	preparePart(muzzle)
-	muzzle.Parent = model
+	local aimPoint = model:FindFirstChild("AimPoint", true)
+	local aimPart: BasePart? = nil
+	if aimPoint and aimPoint:IsA("BasePart") then
+		aimPart = aimPoint
+		preparePart(aimPart)
+		aimPart.Transparency = 1
+	end
+
+	local muzzlePart = model:FindFirstChild("MuzzlePoint", true)
+	local muzzle: BasePart
+	if muzzlePart and muzzlePart:IsA("BasePart") then
+		muzzle = muzzlePart
+		preparePart(muzzle)
+		muzzle.Transparency = 1
+	else
+		muzzle = Instance.new("Part")
+		muzzle.Name = "MuzzlePoint"
+		muzzle.Size = Vector3.new(0.02, 0.02, 0.02)
+		muzzle.Transparency = 1
+		muzzle.CFrame = CFrame.new(0, 0.02, -finalSize.Z * 0.5)
+		preparePart(muzzle)
+		muzzle.Parent = model
+	end
 
 	return {
 		model = model,
 		receiver = root,
 		muzzle = muzzle,
+		aimPoint = aimPart,
 	}
 end
 

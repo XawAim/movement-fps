@@ -12,6 +12,7 @@ export type TestGun = {
 
 local TestGuns: { TestGun } = {
 	{ id = "honey_badger", display = "Honey Badger", asset = "HoneyBadger", aliases = { "HoneyBadger" } },
+	{ id = "beretta_arx", display = "Beretta ARX", asset = "BerettaARX", aliases = { "ARX", "BerettaARX" } },
 }
 
 return TestGuns
