@@ -19,6 +19,14 @@ export type MovementSnapshot = {
 	crouching: boolean,
 }
 
+export type MovementCorrection = {
+	version: string,
+	sequence: number,
+	position: Vec3,
+	hard: boolean,
+	reason: string?,
+}
+
 export type FireRequest = {
 	version: string,
 	sequence: number,
@@ -122,6 +130,7 @@ local function ok(): (boolean, string?)
 end
 
 Contracts.MovementSnapshot = {}
+Contracts.MovementCorrection = {}
 Contracts.FireRequest = {}
 Contracts.ShotResult = {}
 Contracts.DamageEvent = {}
@@ -158,6 +167,28 @@ function Contracts.MovementSnapshot.validate(payload: any): (boolean, string?)
 		if type(payload[key]) ~= "boolean" then
 			return fail("MovementSnapshot." .. key .. " must be boolean")
 		end
+	end
+	return ok()
+end
+
+function Contracts.MovementCorrection.validate(payload: any): (boolean, string?)
+	if type(payload) ~= "table" then
+		return fail("MovementCorrection must be a table")
+	end
+	if not isVersion(payload.version) then
+		return fail("MovementCorrection.version mismatch")
+	end
+	if not isInteger(payload.sequence) or payload.sequence < 0 then
+		return fail("MovementCorrection.sequence must be a non-negative integer")
+	end
+	if not isVec3(payload.position) then
+		return fail("MovementCorrection.position must be Vec3")
+	end
+	if type(payload.hard) ~= "boolean" then
+		return fail("MovementCorrection.hard must be boolean")
+	end
+	if payload.reason ~= nil and not isString(payload.reason) then
+		return fail("MovementCorrection.reason must be a non-empty string when present")
 	end
 	return ok()
 end

@@ -31,6 +31,19 @@ return function(Framework)
 		Framework.falsy(ok)
 	end)
 
+	Framework.test("movement correction validates", function()
+		local payload = {
+			version = Contracts.VERSION,
+			sequence = 1,
+			position = { x = 1, y = 2, z = 3 },
+			hard = true,
+			reason = "horizontal",
+		}
+		Framework.truthy(Contracts.MovementCorrection.validate(payload))
+		payload.position = { x = 0 / 0, y = 0, z = 0 }
+		Framework.falsy(Contracts.MovementCorrection.validate(payload))
+	end)
+
 	Framework.test("fire request requires unit direction", function()
 		local base = {
 			version = Contracts.VERSION,

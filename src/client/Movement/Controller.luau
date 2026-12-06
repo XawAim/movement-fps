@@ -46,6 +46,7 @@ local state: Motor.State = Motor.newState()
 local facingYaw = 0
 local thirdPerson = Tuning.DefaultThirdPerson
 local wasGrounded = true
+local lastGrounded = true
 local wasDiving = false
 local hudTimer = 0
 local jumpGrace = 0
@@ -148,6 +149,7 @@ local function onCharacter(character: Model)
 	state = Motor.newState()
 	facingYaw = yawOf(newBody:getRootCFrame())
 	wasGrounded = true
+	lastGrounded = true
 	wasDiving = false
 	accumulator = 0
 	jumpGrace = 0
@@ -397,6 +399,7 @@ local function step(dt: number)
 		CameraFx.impulse(math.clamp(-vertical * Tuning.LandingKickScale, 0, Tuning.LandingKickMax))
 	end
 	wasGrounded = grounded
+	lastGrounded = grounded
 
 	-- Отдельный удар камеры за приземление на пузо.
 	if wasDiving and not state.diving then
@@ -490,6 +493,66 @@ local function step(dt: number)
 			)
 		end
 	end
+end
+
+function Controller.getReplicationSnapshot(): { [string]: any }?
+	local currentBody = body
+	if not currentBody or not currentBody:isAlive() then
+		return nil
+	end
+
+	local rootCFrame = currentBody:getRootCFrame()
+	local velocity = currentBody.root.AssemblyLinearVelocity
+
+	return {
+		version = "1.0.0",
+		sequence = 0,
+		tick = 0,
+		position = { x = rootCFrame.Position.X, y = rootCFrame.Position.Y, z = rootCFrame.Position.Z },
+		velocity = { x = velocity.X, y = velocity.Y, z = velocity.Z },
+		yaw = facingYaw,
+		state = describeState(state, lastGrounded, Input.isSprinting(), mantle ~= nil),
+		grounded = lastGrounded,
+		sliding = state.sliding,
+		diving = state.diving,
+		prone = state.prone,
+		crouching = state.crouching,
+	}
+end
+
+function Controller.applyCorrection(payload: any)
+	local currentBody = body
+	if not currentBody or not currentBody:isAlive() then
+		return
+	end
+	if type(payload) ~= "table" or type(payload.position) ~= "table" then
+		return
+	end
+
+	local position = payload.position
+	local x, y, z = tonumber(position.x), tonumber(position.y), tonumber(position.z)
+	if not x or not y or not z then
+		return
+	end
+	if
+		x ~= x
+		or y ~= y
+		or z ~= z
+		or math.abs(x) == math.huge
+		or math.abs(y) == math.huge
+		or math.abs(z) == math.huge
+	then
+		return
+	end
+
+	currentBody:setCFrame(CFrame.new(Vector3.new(x, y, z)) * CFrame.Angles(0, facingYaw, 0))
+	state.velocity = Vector3.zero
+	accumulator = 0
+	jumpGrace = 0
+	wasGrounded = false
+	lastGrounded = false
+	mantle = nil
+	clearPending()
 end
 
 function Controller.start()

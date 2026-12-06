@@ -22,6 +22,13 @@ RemoteSchema.Definitions = {
 		burst = 30,
 		validate = Contracts.MovementSnapshot.validate,
 	},
+	MovementCorrection = {
+		name = "MovementCorrection",
+		reliable = true,
+		ratePerSecond = 10,
+		burst = 20,
+		validate = Contracts.MovementCorrection.validate,
+	},
 	FireRequest = {
 		name = "FireRequest",
 		reliable = true,

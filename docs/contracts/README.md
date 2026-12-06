@@ -18,6 +18,7 @@
 | Контракт | Производитель | Потребители |
 |---|---|---|
 | `MovementSnapshot` | движение (P1) | бой (P2), UI (P1), валидация (P1) |
+| `MovementCorrection` | валидация движения (P1) | клиентский Controller (P1) |
 | `FireRequest` / `ShotResult` | клиент/сервер боя (P2) | UI (P1), телеметрия (P2) |
 | `DamageEvent` | бой (P2) | здоровье, UI, статистика (P1) |
 | `WeaponDefinition` | бой (P2) | прогрессия (P1), UI (P1) |
@@ -29,6 +30,7 @@
 Контракты v1 заморожены как v1: P1 проверил 2026-12-04; P2 review waived владельцем 2026-12-05.
 
 - [MovementSnapshot](movement-snapshot.md)
+- [MovementCorrection](movement-correction.md)
 - [FireRequest](fire-request.md)
 - [ShotResult](shot-result.md)
 - [DamageEvent](damage-event.md)
