@@ -7,13 +7,17 @@ Multiplayer FPS на Roblox. Ставка на движение и стрель�
 ## Быстрый старт
 
 Нужны: [Rojo](https://rojo.space) 7.7+, [Roblox Studio](https://create.roblox.com),
-selene и stylua (по желанию, но CI их проверяет).
+Rokit, selene и stylua (CI их проверяет).
 
 ```bash
 git clone <repo>
 cd movement-fps
+rokit install
+rojo plugin install
 rojo serve
 ```
+
+Подробнее для коллеги/AI: [docs/qa/colleague-setup.md](docs/qa/colleague-setup.md).
 
 В Studio: открыть пустое место → плагин Rojo → Connect → `localhost:34872`.
 
