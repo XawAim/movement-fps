@@ -20,3 +20,8 @@
 - `white_e_kintsugi_seamless.png` — Roblox Image `rbxassetid://115209222442134`.
 - `color5_galaxy_seamless.png` — Roblox Image `rbxassetid://100511938891906`.
 - Собраны зеркальным тайлом 2×2 из 1024-версий; используются с новой UV-развёрткой ARX.
+
+## color9_malachite.png / color16_brass.png
+
+- Roblox Image: Malachite `rbxassetid://77519825838189`, Brass `rbxassetid://113919155072750`.
+- Плашки с названиями срезаны, 1024×1024.
