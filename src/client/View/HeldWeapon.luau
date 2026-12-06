@@ -144,6 +144,14 @@ function HeldWeapon.build(assetName: string?): Built?
 	-- иначе ствол ужимается в ~0.35 студа.
 	local importedScale = model:GetScale()
 
+	-- Импортированные маркеры ARX приехали отдельными Model с дикими
+	-- координатами и раздували bbox. Их пересоберём по реальным частям.
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Model") and (descendant.Name == "AimPoint" or descendant.Name == "MuzzlePoint") then
+			descendant:Destroy()
+		end
+	end
+
 	local before = 0
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -179,19 +187,10 @@ function HeldWeapon.build(assetName: string?): Built?
 
 	print(string.format("[HeldWeapon] %s raw size=%s", template.Name, tostring(size)))
 	local bboxCF, bboxSize = model:GetBoundingBox()
-	local function rotateAroundCenter(rotation: CFrame)
-		local pivot = CFrame.new(bboxCF.Position)
-		for _, descendant in model:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				descendant.CFrame = pivot * rotation * pivot:Inverse() * descendant.CFrame
-			end
-		end
-	end
-
 	if bboxSize.X > bboxSize.Z then
-		rotateAroundCenter(CFrame.Angles(0, math.rad(90), 0))
+		model:PivotTo(bboxCF * CFrame.Angles(0, math.rad(90), 0))
 	elseif bboxSize.Y > bboxSize.Z then
-		rotateAroundCenter(CFrame.Angles(math.rad(90), 0, 0))
+		model:PivotTo(bboxCF * CFrame.Angles(math.rad(90), 0, 0))
 	end
 
 	model:PivotTo(CFrame.new())
@@ -235,13 +234,8 @@ function HeldWeapon.build(assetName: string?): Built?
 	end
 
 	local rearSight = firstPartUnder("RearSight")
-	local importedAim = firstPartUnder("AimPoint")
 	local aimPart: BasePart? = nil
-	if importedAim and importedAim:IsA("BasePart") then
-		aimPart = importedAim
-		preparePart(aimPart)
-		aimPart.Transparency = 1
-	elseif rearSight then
+	if rearSight then
 		local aimPos = rearSight.Position
 		local marker = Instance.new("Part")
 		marker.Name = "AimPoint"
@@ -254,48 +248,39 @@ function HeldWeapon.build(assetName: string?): Built?
 	end
 
 	local barrelTemplate = model:FindFirstChild("Barrel", true)
-	local importedMuzzle = firstPartUnder("MuzzlePoint")
 	local muzzle: BasePart
 	local muzzlePos: Vector3? = nil
 	local reference = if rearSight then rearSight.Position else Vector3.zero
-	if importedMuzzle and importedMuzzle:IsA("BasePart") then
-		muzzle = importedMuzzle
-		preparePart(muzzle)
-		muzzle.Transparency = 1
-	else
-		if barrelTemplate then
-			for _, part in barrelTemplate:GetDescendants() do
-				if part:IsA("BasePart") then
-					local axis = part.CFrame:VectorToWorldSpace(Vector3.new(0, 0, 1))
-					local half = part.Size.Z * 0.5
-					for _, candidate in { part.Position + axis * half, part.Position - axis * half } do
-						if
-							muzzlePos == nil
-							or (candidate - reference).Magnitude > (muzzlePos - reference).Magnitude
-						then
-							muzzlePos = candidate
-						end
+	if barrelTemplate then
+		for _, part in barrelTemplate:GetDescendants() do
+			if part:IsA("BasePart") then
+				local axis = part.CFrame:VectorToWorldSpace(Vector3.new(0, 0, 1))
+				local half = part.Size.Z * 0.5
+				for _, candidate in { part.Position + axis * half, part.Position - axis * half } do
+					if muzzlePos == nil or (candidate - reference).Magnitude > (muzzlePos - reference).Magnitude then
+						muzzlePos = candidate
 					end
 				end
 			end
 		end
-		if muzzlePos then
-			muzzle = Instance.new("Part")
-			muzzle.Name = "MuzzlePoint"
-			muzzle.Size = Vector3.new(0.02, 0.02, 0.02)
-			muzzle.Transparency = 1
-			muzzle.CFrame = CFrame.new(muzzlePos)
-			preparePart(muzzle)
-			muzzle.Parent = model
-		else
-			muzzle = Instance.new("Part")
-			muzzle.Name = "MuzzlePoint"
-			muzzle.Size = Vector3.new(0.02, 0.02, 0.02)
-			muzzle.Transparency = 1
-			muzzle.CFrame = CFrame.new(0, 0.02, -finalSize.Z * 0.5)
-			preparePart(muzzle)
-			muzzle.Parent = model
-		end
+	end
+
+	if muzzlePos then
+		muzzle = Instance.new("Part")
+		muzzle.Name = "MuzzlePoint"
+		muzzle.Size = Vector3.new(0.02, 0.02, 0.02)
+		muzzle.Transparency = 1
+		muzzle.CFrame = CFrame.new(muzzlePos)
+		preparePart(muzzle)
+		muzzle.Parent = model
+	else
+		muzzle = Instance.new("Part")
+		muzzle.Name = "MuzzlePoint"
+		muzzle.Size = Vector3.new(0.02, 0.02, 0.02)
+		muzzle.Transparency = 1
+		muzzle.CFrame = CFrame.new(0, 0.02, -finalSize.Z * 0.5)
+		preparePart(muzzle)
+		muzzle.Parent = model
 	end
 
 	return {
