@@ -15,8 +15,8 @@ local TestGuns: { TestGun } = {
 	{
 		id = "beretta_arx",
 		display = "Beretta ARX",
-		asset = "BerettaARX_UV",
-		aliases = { "ARX", "BerettaARX", "BerettaARX_UV" },
+		asset = "BerettaARX_UV2",
+		aliases = { "ARX", "BerettaARX", "BerettaARX_UV", "BerettaARX_UV2" },
 	},
 }
 

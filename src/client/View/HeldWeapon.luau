@@ -144,14 +144,6 @@ function HeldWeapon.build(assetName: string?): Built?
 	-- иначе ствол ужимается в ~0.35 студа.
 	local importedScale = model:GetScale()
 
-	-- Импортированные маркеры ARX приехали отдельными Model с дикими
-	-- координатами и раздували bbox. Их пересоберём по реальным частям.
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("Model") and (descendant.Name == "AimPoint" or descendant.Name == "MuzzlePoint") then
-			descendant:Destroy()
-		end
-	end
-
 	local before = 0
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -187,10 +179,19 @@ function HeldWeapon.build(assetName: string?): Built?
 
 	print(string.format("[HeldWeapon] %s raw size=%s", template.Name, tostring(size)))
 	local bboxCF, bboxSize = model:GetBoundingBox()
+	local function rotateAroundCenter(rotation: CFrame)
+		local pivot = CFrame.new(bboxCF.Position)
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.CFrame = pivot * rotation * pivot:Inverse() * descendant.CFrame
+			end
+		end
+	end
+
 	if bboxSize.X > bboxSize.Z then
-		model:PivotTo(bboxCF * CFrame.Angles(0, math.rad(90), 0))
+		rotateAroundCenter(CFrame.Angles(0, math.rad(90), 0))
 	elseif bboxSize.Y > bboxSize.Z then
-		model:PivotTo(bboxCF * CFrame.Angles(math.rad(90), 0, 0))
+		rotateAroundCenter(CFrame.Angles(math.rad(90), 0, 0))
 	end
 
 	model:PivotTo(CFrame.new())
@@ -234,7 +235,7 @@ function HeldWeapon.build(assetName: string?): Built?
 	end
 
 	local rearSight = firstPartUnder("RearSight")
-	local importedAim = model:FindFirstChild("AimPoint", true)
+	local importedAim = firstPartUnder("AimPoint")
 	local aimPart: BasePart? = nil
 	if importedAim and importedAim:IsA("BasePart") then
 		aimPart = importedAim
@@ -253,7 +254,7 @@ function HeldWeapon.build(assetName: string?): Built?
 	end
 
 	local barrelTemplate = model:FindFirstChild("Barrel", true)
-	local importedMuzzle = model:FindFirstChild("MuzzlePoint", true)
+	local importedMuzzle = firstPartUnder("MuzzlePoint")
 	local muzzle: BasePart
 	local muzzlePos: Vector3? = nil
 	local reference = if rearSight then rearSight.Position else Vector3.zero

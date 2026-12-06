@@ -17,6 +17,9 @@
     },
     "BerettaARX_UV": {
      "$path": "assets/models/beretta_arx/BerettaARX_UV.rbxm"
+    },
+    "BerettaARX_UV2": {
+     "$path": "assets/models/beretta_arx/BerettaARX_UV2.rbxm"
     }
    }
   },
