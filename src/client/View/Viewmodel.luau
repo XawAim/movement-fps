@@ -182,6 +182,12 @@ function Viewmodel.start(): Handle
 	local mantlePose = CFrame.new(0, -0.025, 0.06) * CFrame.Angles(math.rad(6), 0, 0)
 
 	local sway = CFrame.new()
+	local swayPitch = 0
+	local swayYaw = 0
+	local swayRoll = 0
+	local swayVelPitch = 0
+	local swayVelYaw = 0
+	local swayVelRoll = 0
 	local lateralSmooth = 0
 	local phase = 0
 	local landDip = 0
@@ -373,12 +379,21 @@ function Viewmodel.start(): Handle
 			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-adsLerp * dt))
 			local swayScale = 1 - aimBlend
 			local delta = UserInputService:GetMouseDelta()
-			local targetSway = CFrame.Angles(
-				math.clamp(-delta.Y * 0.002, -0.09, 0.09) * swayScale,
-				math.clamp(-delta.X * 0.002, -0.09, 0.09) * swayScale,
-				math.clamp(-delta.X * 0.0014, -0.07, 0.07) * swayScale
-			)
-			sway = sway:Lerp(targetSway, 1 - math.exp(-14 * dt))
+			local targetPitch = math.clamp(-delta.Y * 0.002, -0.09, 0.09) * swayScale
+			local targetYaw = math.clamp(-delta.X * 0.002, -0.09, 0.09) * swayScale
+			local targetRoll = math.clamp(-delta.X * 0.0014, -0.07, 0.07) * swayScale
+
+			-- Пружина вместо мгновенного Lerp: мышь даёт импульс, оружие
+			-- догоняет и мягко возвращается, не дёргая прицел.
+			local function spring(value: number, velocity: number, target: number): (number, number)
+				local nextVelocity = (velocity + (target - value) * Tuning.ViewmodelSwayStiffness * dt)
+					* math.exp(-Tuning.ViewmodelSwayDamping * dt)
+				return value + nextVelocity * dt, nextVelocity
+			end
+			swayPitch, swayVelPitch = spring(swayPitch, swayVelPitch, targetPitch)
+			swayYaw, swayVelYaw = spring(swayYaw, swayVelYaw, targetYaw)
+			swayRoll, swayVelRoll = spring(swayRoll, swayVelRoll, targetRoll)
+			sway = CFrame.Angles(swayPitch, swayYaw, swayRoll)
 
 			-- Плавные переходы поз.
 			local groundedSprint = state.grounded
