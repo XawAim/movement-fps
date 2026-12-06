@@ -7,6 +7,7 @@
 --   x = 30   полоса слайда, дальше вышка для дайва
 --   x = -30  полоса стрейфа и два склона
 
+local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -71,6 +72,33 @@ local function sign(text: string, position: Vector3)
 	label.Parent = billboard
 end
 
+-- Реальный Noob NPC из Roblox (asset 4446576906). Если Studio не смог
+-- загрузить ассет, ниже остаётся процедурный R6 fallback.
+local NOOB_ASSET_ID = 4446576906
+local noobTemplate: Model? = nil
+do
+	local ok, loaded = pcall(function()
+		return InsertService:LoadAsset(NOOB_ASSET_ID)
+	end)
+	if ok and loaded then
+		for _, descendant in loaded:GetDescendants() do
+			if descendant:IsA("Model") and descendant:FindFirstChildOfClass("Humanoid") then
+				noobTemplate = descendant
+				break
+			end
+		end
+		if noobTemplate then
+			for _, descendant in noobTemplate:GetDescendants() do
+				if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+					descendant:Destroy()
+				end
+			end
+		else
+			loaded:Destroy()
+		end
+	end
+end
+
 -- Настоящий R6-риг: Humanoid + Motor6D, классический noob.
 local NOOB_YELLOW = Color3.fromRGB(255, 216, 0)
 local NOOB_BLUE = Color3.fromRGB(0, 85, 255)
@@ -86,7 +114,7 @@ local function motor(parent: BasePart, name: string, part0: BasePart, part1: Bas
 	joint.Parent = parent
 end
 
-local function targetDummy(x: number, z: number)
+local function fallbackNoob(x: number, z: number)
 	local model = Instance.new("Model")
 	model.Name = "R6NoobDummy"
 
@@ -131,6 +159,41 @@ local function targetDummy(x: number, z: number)
 	motor(torso, "Right Hip", torso, rightLeg, CFrame.new(0.5, -1, 0), CFrame.new(0, 1, 0))
 
 	model.PrimaryPart = root
+	model:SetAttribute("TargetHealth", 300)
+	model:SetAttribute("TargetMaxHealth", 300)
+	model:SetAttribute("TargetRespawnSeconds", 3)
+	model:SetAttribute("TargetDown", false)
+	model.Parent = folder
+end
+
+local function targetDummy(x: number, z: number)
+	local template = noobTemplate
+	if not template then
+		fallbackNoob(x, z)
+		return
+	end
+
+	local model = template:Clone()
+	model.Name = "R6NoobDummy"
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+			descendant:Destroy()
+		end
+	end
+
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.MaxHealth = 300
+		humanoid.Health = 300
+		humanoid.BreakJointsOnDeath = false
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+
+	local _, size = model:GetBoundingBox()
+	local bbox = model:GetBoundingBox()
+	local shift = Vector3.new(x - bbox.Position.X, 0.6 + size.Y * 0.5 - bbox.Position.Y, z - bbox.Position.Z)
+	model:PivotTo(model:GetPivot() + shift)
+	model.PrimaryPart = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
 	model:SetAttribute("TargetHealth", 300)
 	model:SetAttribute("TargetMaxHealth", 300)
 	model:SetAttribute("TargetRespawnSeconds", 3)
