@@ -25,6 +25,7 @@ local started = false
 local sequence = 0
 local firing = false
 local aiming = false
+local adsFromSlide = false
 local accumulator = 0
 local shotIndex = 0
 local lastShotAt = 0
@@ -606,6 +607,7 @@ function WeaponController.start()
 
 	player.CharacterAdded:Connect(function()
 		aiming = false
+		adsFromSlide = false
 		firing = false
 		shotIndex = 0
 		lastShotAt = 0
@@ -627,6 +629,7 @@ function WeaponController.start()
 		-- зависеть от того, что Roblox посчитал клик обработанным.
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
 			aiming = true
+			adsFromSlide = Controller.isSliding() or Controller.isDiving()
 			Controller.setAiming(true)
 			crosshair.setVisible(false)
 			return
@@ -654,6 +657,7 @@ function WeaponController.start()
 			firing = false
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			aiming = false
+			adsFromSlide = false
 			Controller.setAiming(false)
 			crosshair.setVisible(true)
 		end
@@ -662,12 +666,21 @@ function WeaponController.start()
 	RunService.Heartbeat:Connect(function(dt: number)
 		crosshair.update(dt)
 
-		local sprinting = Controller.isSprinting()
 		local slidingOrDiving = Controller.isSliding() or Controller.isDiving()
+		-- Если зум начался в слайде/дайве, на выходе из действия Shift
+		-- сбрасывается в ран, а ADS остаётся. Новое нажатие Shift уже
+		-- снимает ADS обычным правилом.
+		if aiming and adsFromSlide and not slidingOrDiving then
+			Controller.suppressSprint()
+			wasSprinting = false
+			adsFromSlide = false
+		end
+		local sprinting = Controller.isSprinting()
 		if aiming and sprinting and not slidingOrDiving then
 			-- Спринт сбивает прицел, но не во время уже начатого слайда/дайва:
 			-- там Shift ещё зажат, хотя действие уже не спринт.
 			aiming = false
+			adsFromSlide = false
 			Controller.setAiming(false)
 			crosshair.setVisible(true)
 		end
