@@ -19,6 +19,7 @@ local Definitions: { [string]: Definition } = {
 		magazine = 30,
 		reserve = 120,
 		reloadTime = 2.1,
+		reloadTimeEmpty = 2.5,
 		spreadDeg = 5.0,
 		rangeStuds = 220,
 		movementMultiplier = 1,

@@ -90,6 +90,7 @@ return function(Framework)
 			magazine = 30,
 			reserve = 90,
 			reloadTime = 2.4,
+			reloadTimeEmpty = 2.8,
 			spreadDeg = 1.2,
 			rangeStuds = 200,
 			movementMultiplier = 0.95,

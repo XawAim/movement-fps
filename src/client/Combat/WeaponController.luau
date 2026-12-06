@@ -282,16 +282,17 @@ function WeaponController.start()
 			return
 		end
 
+		local reloadDuration = if ammo.magazine <= 0 then weapon.reloadTimeEmpty else weapon.reloadTime
 		ammo.reloading = true
 		reloadToken += 1
 		local token = reloadToken
 		renderAmmo()
-		Controller.playReloadAnimation(weapon.reloadTime)
+		Controller.playReloadAnimation(reloadDuration)
 		if reloadSound.SoundId ~= "" then
 			reloadSound:Play()
 		end
 
-		task.delay(weapon.reloadTime, function()
+		task.delay(reloadDuration, function()
 			if token ~= reloadToken or not ammo.reloading then
 				return
 			end

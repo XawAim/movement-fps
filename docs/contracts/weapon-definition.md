@@ -17,7 +17,8 @@
 | `rpm` | number > 0 | выстр./мин | темп |
 | `magazine` | integer > 0 | патроны | магазин |
 | `reserve` | integer > 0 | патроны | запас |
-| `reloadTime` | number > 0 | с | перезарядка |
+| `reloadTime` | number > 0 | с | перезарядка с патронами в магазине |
+| `reloadTimeEmpty` | number > 0 | с | перезарядка с пустым магазином |
 | `spreadDeg` | number > 0 | градусы | базовый разброс |
 | `rangeStuds` | number > 0 | студы | максимальная дистанция |
 | `movementMultiplier` | number > 0 | × | множитель скорости с оружием |
