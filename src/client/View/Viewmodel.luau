@@ -76,7 +76,7 @@ function Viewmodel.start(): Handle
 		)
 	end
 
-	local built = HeldWeapon.build("BerettaARX_UV")
+	local built = HeldWeapon.build("HoneyBadger")
 	if not built then
 		warn("[Viewmodel] BerettaARX_UV asset not found; weapon viewmodel disabled")
 		local placeholder = Instance.new("Part")
@@ -237,7 +237,7 @@ function Viewmodel.start(): Handle
 	weaponLabel.Font = Enum.Font.GothamMedium
 	weaponLabel.TextSize = 14
 	weaponLabel.TextColor3 = Color3.fromRGB(225, 230, 238)
-	weaponLabel.Text = "BERETTA ARX"
+	weaponLabel.Text = "HONEY BADGER · TEMP"
 	weaponLabel.Parent = weaponGui
 
 	local actionGui = Instance.new("ScreenGui")
