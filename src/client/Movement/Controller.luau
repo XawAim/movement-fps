@@ -46,6 +46,7 @@ local hud: Hud.Handle? = nil
 local state: Motor.State = Motor.newState()
 local baseAdsTime = Tuning.DefaultAdsTime
 local landingPenaltyUntil = 0
+local landingSlowUntil = 0
 local landingPenaltyToken = 0
 local facingYaw = 0
 local thirdPerson = Tuning.DefaultThirdPerson
@@ -345,6 +346,7 @@ local function step(dt: number)
 				dive = pendingDive,
 				jump = pendingJump,
 				ads = CameraFx.getAimBlend() > 0.35,
+				speedScale = if os.clock() < landingSlowUntil then Tuning.HardLandingSlowMultiplier else 1,
 			}
 
 			local result = Motor.step(
@@ -624,8 +626,16 @@ function Controller.setAdsTime(seconds: number)
 	end
 end
 
+function Controller.getLandingPenalty(): number
+	if os.clock() < landingPenaltyUntil then
+		return 1
+	end
+	return 0
+end
+
 function Controller.applyHardLanding()
 	landingPenaltyUntil = os.clock() + Tuning.HardLandingPenaltyTime
+	landingSlowUntil = os.clock() + Tuning.HardLandingSlowTime
 	landingPenaltyToken += 1
 	local token = landingPenaltyToken
 	applyAdsTime()

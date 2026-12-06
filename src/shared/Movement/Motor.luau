@@ -43,6 +43,7 @@ export type Input = {
 	dive: boolean, -- нажатие
 	jump: boolean, -- нажатие
 	ads: boolean, -- прицеливание
+	speedScale: number?, -- временный множитель скорости
 }
 
 export type Ground = {
@@ -145,6 +146,7 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 	local proneLock = math.max(state.proneLock - clampedDt, 0)
 	local diveRecovery = math.max((state.diveRecovery or 0) - clampedDt, 0)
 	local diveTime = state.diveTime
+	local speedScale = math.clamp(input.speedScale or 1, 0.1, 1)
 	local diveCooldown = math.max(state.diveCooldown - clampedDt, 0)
 	local tacSprintCooldown = state.tacSprintCooldown
 	local tacSprintTime = state.tacSprintTime
@@ -404,7 +406,9 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 
 	if not diving and not jump then
 		if prone then
-			local proneSpeed = Tuning.ProneSpeed * (if diveRecovery > 0 then Tuning.DiveGetUpSpeedMultiplier else 1)
+			local proneSpeed = Tuning.ProneSpeed
+				* (if diveRecovery > 0 then Tuning.DiveGetUpSpeedMultiplier else 1)
+				* speedScale
 			local target = if direction.Magnitude > 0.01 then direction.Unit * proneSpeed else Vector3.zero
 			flat = moveTowards(flat, target, Tuning.ProneFriction * clampedDt)
 		elseif not sliding then
@@ -423,6 +427,7 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 				if diveRecovery > 0 then
 					targetSpeed *= Tuning.DiveGetUpSpeedMultiplier
 				end
+				targetSpeed *= speedScale
 
 				-- Направление всегда подхватывается сразу: никакого
 				-- запаздывающего доворота и мунволка. Вес — только скорость.

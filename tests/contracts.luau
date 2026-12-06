@@ -53,6 +53,8 @@ return function(Framework)
 			origin = { x = 0, y = 0, z = 0 },
 			direction = { x = 2, y = 0, z = 0 },
 			ads = false,
+			adsBlend = 0,
+			landingPenalty = 0,
 			crouching = false,
 			prone = false,
 		}

@@ -544,6 +544,8 @@ function WeaponController.start()
 			origin = { x = origin.X, y = origin.Y, z = origin.Z },
 			direction = { x = direction.X, y = direction.Y, z = direction.Z },
 			ads = aiming,
+			adsBlend = CameraFx.getAimBlend(),
+			landingPenalty = Controller.getLandingPenalty(),
 			crouching = Controller.isCrouching(),
 			prone = Controller.isProne(),
 		})

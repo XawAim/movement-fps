@@ -111,6 +111,8 @@ local function onFireRequest(player: Player, payload: any)
 	shotState.lastTime = now
 
 	local ads = payload.ads == true
+	local adsBlend = math.clamp(tonumber(payload.adsBlend) or 0, 0, 1)
+	local landingPenalty = math.clamp(tonumber(payload.landingPenalty) or 0, 0, 1)
 	local stanceScale = if payload.prone == true
 		then feel.proneSpreadMultiplier
 		elseif payload.crouching == true then feel.crouchSpreadMultiplier
@@ -134,17 +136,26 @@ local function onFireRequest(player: Player, payload: any)
 	end
 
 	local direction = aimDirection
+	local baseSpread = math.rad(weapon.spreadDeg) * stanceScale
 	if ads then
-		-- В ADS нет случайного конуса стоя. В движении появляется небольшой
-		-- штраф, чтобы стрейф не был бесплатным лазером.
+		-- Вскидка не даёт лазер сразу: точность растёт вместе с adsBlend.
 		shotState.bloom = 0
+		local spread = baseSpread * feel.adsIncompleteSpreadMultiplier * (1 - adsBlend)
 		if moving then
-			direction = scatter(math.rad(weapon.spreadDeg) * feel.adsMovingSpreadMultiplier * stanceScale)
+			spread = math.max(spread, baseSpread * feel.adsMovingSpreadMultiplier)
+		end
+		if landingPenalty > 0 then
+			spread = math.max(spread, baseSpread * feel.landingSpreadMultiplier * landingPenalty)
+		end
+		if spread > 1e-5 then
+			direction = scatter(spread)
 		end
 	else
-		local baseSpread = math.rad(weapon.spreadDeg) * stanceScale
 		if moving then
 			baseSpread *= feel.hipMovingSpreadMultiplier
+		end
+		if landingPenalty > 0 then
+			baseSpread = math.max(baseSpread, baseSpread * feel.landingSpreadMultiplier * landingPenalty)
 		end
 		local maxBloom = feel.maxBloom * stanceScale
 		local spread = baseSpread + math.min(maxBloom, shotState.bloom * stanceScale)
