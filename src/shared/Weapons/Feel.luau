@@ -86,4 +86,6 @@ local Feel: { [string]: Feel } = {
 	},
 }
 
+Feel.beretta_arx = Feel.honey_badger
+
 return Feel

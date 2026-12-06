@@ -198,7 +198,7 @@ function Viewmodel.start(): Handle
 	weaponLabel.Font = Enum.Font.GothamMedium
 	weaponLabel.TextSize = 14
 	weaponLabel.TextColor3 = Color3.fromRGB(225, 230, 238)
-	weaponLabel.Text = "HONEY BADGER"
+	weaponLabel.Text = "BERETTA ARX"
 	weaponLabel.Parent = weaponGui
 
 	local actionGui = Instance.new("ScreenGui")

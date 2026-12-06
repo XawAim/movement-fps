@@ -29,7 +29,7 @@ local accumulator = 0
 local shotIndex = 0
 local lastShotAt = 0
 
-local WEAPON_ID = "honey_badger"
+local WEAPON_ID = "beretta_arx"
 
 local function makeCrosshair(parent: Instance)
 	local center = Instance.new("Frame")
