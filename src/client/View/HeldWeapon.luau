@@ -139,6 +139,11 @@ function HeldWeapon.build(assetName: string?): Built?
 	local preserveAttachments = string.find(string.lower(template.Name), "arx", 1, true) ~= nil
 		or string.find(string.lower(template.Name), "beretta", 1, true) ~= nil
 
+	-- Импортёр принёс Model.Scale ≈ 5.55. Model:ScaleTo задаёт
+	-- абсолютный масштаб, поэтому цель надо умножать на текущий Scale,
+	-- иначе ствол ужимается в ~0.35 студа.
+	local importedScale = model.Scale
+
 	-- Импортированные маркеры ARX приехали отдельными Model с дикими
 	-- координатами и раздували bbox. Их пересоберём по реальным частям.
 	for _, descendant in model:GetDescendants() do
@@ -178,7 +183,7 @@ function HeldWeapon.build(assetName: string?): Built?
 		return nil
 	end
 
-	model:ScaleTo(TARGET_LENGTH / longest)
+	model:ScaleTo(TARGET_LENGTH / longest * importedScale)
 
 	print(string.format("[HeldWeapon] %s raw size=%s", template.Name, tostring(size)))
 	local bboxCF, bboxSize = model:GetBoundingBox()
