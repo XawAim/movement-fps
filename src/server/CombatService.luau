@@ -262,22 +262,18 @@ local function onFireRequest(player: Player, payload: any)
 	local multiplier = if headshot then weapon.headshotMultiplier elseif isLimb then feel.limbMultiplier else 1
 	local damage = weapon.damage * multiplier * damageScale
 
-	if hitHumanoid and model ~= character and hitHumanoid.Health > 0 then
+	local targetHealth = model and model:GetAttribute("TargetHealth")
+	if targetHealth ~= nil then
+		local health = tonumber(targetHealth) or 0
+		local nextHealth = math.max(0, health - damage)
+		model:SetAttribute("TargetHealth", nextHealth)
+		if nextHealth <= 0 then
+			damage = health
+			downTarget(model)
+		end
+	elseif hitHumanoid and model ~= character and hitHumanoid.Health > 0 then
 		hitHumanoid:TakeDamage(damage)
 		sendDamage(player, weapon, hit, damage, headshot, hitPartName, hitHumanoid.Health)
-	elseif model then
-		local targetHealth = model:GetAttribute("TargetHealth")
-		if targetHealth ~= nil then
-			local health = tonumber(targetHealth) or 0
-			local nextHealth = math.max(0, health - damage)
-			model:SetAttribute("TargetHealth", nextHealth)
-			if nextHealth <= 0 then
-				damage = health
-				downTarget(model)
-			end
-		else
-			damage = 0
-		end
 	else
 		damage = 0
 	end

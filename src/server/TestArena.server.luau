@@ -71,32 +71,66 @@ local function sign(text: string, position: Vector3)
 	label.Parent = billboard
 end
 
--- Классический Roblox noob как мишень: R6-пропорции, без Humanoid.
+-- Настоящий R6-риг: Humanoid + Motor6D, классический noob.
 local NOOB_YELLOW = Color3.fromRGB(255, 216, 0)
 local NOOB_BLUE = Color3.fromRGB(0, 85, 255)
 local NOOB_GREEN = Color3.fromRGB(0, 170, 90)
 
+local function motor(parent: BasePart, name: string, part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame)
+	local joint = Instance.new("Motor6D")
+	joint.Name = name
+	joint.Part0 = part0
+	joint.Part1 = part1
+	joint.C0 = c0
+	joint.C1 = c1
+	joint.Parent = parent
+end
+
 local function targetDummy(x: number, z: number)
 	local model = Instance.new("Model")
-	model.Name = "TargetDummy"
+	model.Name = "R6NoobDummy"
 
-	local body = part("Torso", Vector3.new(2, 2, 1), CFrame.new(x, 3.3, z), NOOB_BLUE)
-	body.Parent = model
+	local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), CFrame.new(x, 3.4, z), Color3.new(1, 1, 1))
+	root.Transparency = 1
+	root.CanCollide = false
+	root.Parent = model
 
-	local head = part("Head", Vector3.new(1.8, 1.8, 1.8), CFrame.new(x, 5.2, z), NOOB_YELLOW)
+	local torso = part("Torso", Vector3.new(2, 2, 1), CFrame.new(x, 3.4, z), NOOB_BLUE)
+	torso.Parent = model
+
+	local head = part("Head", Vector3.new(2, 2, 2), CFrame.new(x, 5.4, z), NOOB_YELLOW)
 	head.Parent = model
+	local face = Instance.new("Decal")
+	face.Name = "face"
+	face.Texture = "rbxasset://textures/face.png"
+	face.Face = Enum.NormalId.Front
+	face.Parent = head
 
-	for _, side in { { name = "LeftArm", x = -1.5 }, { name = "RightArm", x = 1.5 } } do
-		local arm = part(side.name, Vector3.new(1, 2, 1), CFrame.new(x + side.x, 3.3, z), NOOB_YELLOW)
-		arm.Parent = model
-	end
+	local leftArm = part("Left Arm", Vector3.new(1, 2, 1), CFrame.new(x - 1.5, 3.4, z), NOOB_YELLOW)
+	leftArm.Parent = model
+	local rightArm = part("Right Arm", Vector3.new(1, 2, 1), CFrame.new(x + 1.5, 3.4, z), NOOB_YELLOW)
+	rightArm.Parent = model
+	local leftLeg = part("Left Leg", Vector3.new(1, 2, 1), CFrame.new(x - 0.55, 1.4, z), NOOB_GREEN)
+	leftLeg.Parent = model
+	local rightLeg = part("Right Leg", Vector3.new(1, 2, 1), CFrame.new(x + 0.55, 1.4, z), NOOB_GREEN)
+	rightLeg.Parent = model
 
-	for _, side in { { name = "LeftLeg", x = -0.55 }, { name = "RightLeg", x = 0.55 } } do
-		local leg = part(side.name, Vector3.new(1, 2, 1), CFrame.new(x + side.x, 1.6, z), NOOB_GREEN)
-		leg.Parent = model
-	end
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R6
+	humanoid.MaxHealth = 300
+	humanoid.Health = 300
+	humanoid.BreakJointsOnDeath = false
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.Parent = model
 
-	model.PrimaryPart = body
+	motor(root, "RootJoint", root, torso, CFrame.new(0, 0, 0), CFrame.new(0, 0, 0))
+	motor(torso, "Neck", torso, head, CFrame.new(0, 1, 0), CFrame.new(0, -1, 0))
+	motor(torso, "Left Shoulder", torso, leftArm, CFrame.new(-1, 0.5, 0), CFrame.new(0, 0.5, 0))
+	motor(torso, "Right Shoulder", torso, rightArm, CFrame.new(1, 0.5, 0), CFrame.new(0, 0.5, 0))
+	motor(torso, "Left Hip", torso, leftLeg, CFrame.new(-0.5, -1, 0), CFrame.new(0, 1, 0))
+	motor(torso, "Right Hip", torso, rightLeg, CFrame.new(0.5, -1, 0), CFrame.new(0, 1, 0))
+
+	model.PrimaryPart = root
 	model:SetAttribute("TargetHealth", 300)
 	model:SetAttribute("TargetMaxHealth", 300)
 	model:SetAttribute("TargetRespawnSeconds", 3)
