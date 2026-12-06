@@ -164,22 +164,23 @@ function Viewmodel.start(): Handle
 		return Color3.fromRGB(255, 216, 0)
 	end
 
-	local function makeArm(name: string, partName: string, position: Vector3, fallbackColor: Color3)
+	local function makeArm(name: string, partName: string, hand: Vector3, shoulder: Vector3, fallbackColor: Color3)
 		local character = Players.LocalPlayer.Character
 		local source = character and character:FindFirstChild(partName)
 		local arm: BasePart
 		if source and source:IsA("BasePart") then
 			arm = source:Clone()
-			arm.Size = source.Size * 0.5
 		else
 			local block = Instance.new("Part")
-			block.Size = Vector3.new(0.5, 1, 0.5)
 			block.Color = fallbackColor
 			arm = block
 		end
+		local center = (hand + shoulder) * 0.5
+		local length = (hand - shoulder).Magnitude
+		arm.Size = Vector3.new(0.28, 0.28, length)
+		-- Тонкая рука идёт от плеча к точке хвата на оружии.
+		arm.CFrame = CFrame.lookAt(center, hand)
 		arm.Name = name
-		arm.CFrame = CFrame.new(position)
-			* CFrame.Angles(math.rad(-34), 0, math.rad(if name == "ViewmodelLeftArm" then 16 else -16))
 		arm.Anchored = true
 		arm.CanCollide = false
 		arm.CanQuery = false
@@ -193,11 +194,13 @@ function Viewmodel.start(): Handle
 	if aimLocal then
 		local rear = aimLocal.Position
 		local muzzleLocal = model:GetPivot():ToObjectSpace(built.muzzle.CFrame).Position
-		-- Половина размера, от плеч по краям: руки не лезут в центр.
-		local leftPos = rear:Lerp(muzzleLocal, 0.42) + Vector3.new(-0.58, -0.28, 0.5)
-		local rightPos = rear + Vector3.new(0.58, -0.28, 0.62)
-		makeArm("ViewmodelLeftArm", "Left Arm", leftPos, avatarArmColor("LeftArmColor3"))
-		makeArm("ViewmodelRightArm", "Right Arm", rightPos, avatarArmColor("RightArmColor3"))
+		-- Правая — на заднюю рукоять, левая — на цевьё.
+		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(0.14, -0.32, 0)
+		local leftHand = rear:Lerp(muzzleLocal, 0.58) + Vector3.new(-0.12, -0.3, 0)
+		local rightShoulder = rear + Vector3.new(0.85, 0.02, 0.75)
+		local leftShoulder = rear + Vector3.new(-0.85, 0.02, 0.75)
+		makeArm("ViewmodelLeftArm", "Left Arm", leftHand, leftShoulder, avatarArmColor("LeftArmColor3"))
+		makeArm("ViewmodelRightArm", "Right Arm", rightHand, rightShoulder, avatarArmColor("RightArmColor3"))
 	end
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
