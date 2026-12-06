@@ -159,6 +159,27 @@ for _, z in { -30, -42, -54 } do
 end
 sign("SHOOT", Vector3.new(-14, 9, -30))
 
+-- Полоса пробития: три стены разной толщины, за каждой мишень.
+local penetrationLanes = {
+	{ x = -36, depth = 0.5 },
+	{ x = -40, depth = 1.0 },
+	{ x = -44, depth = 2.0 },
+}
+for _, lane in penetrationLanes do
+	local wall = part(
+		"PenetrableWall",
+		Vector3.new(8, 8, lane.depth),
+		CFrame.new(lane.x, 4.6, -30),
+		Color3.fromRGB(74, 78, 86),
+		Enum.Material.Metal
+	)
+	wall:SetAttribute("Penetrable", true)
+	wall:SetAttribute("PenetrationDepth", lane.depth)
+	targetDummy(lane.x, -42)
+	sign(string.format("PEN %.1f", lane.depth), Vector3.new(lane.x, 9.5, -30))
+end
+sign("PENETRATION TEST\n0.5 / 1.0 / 2.0", Vector3.new(-40, 14, -22))
+
 -- Стена для просмотра паттерна отдачи. F7 на клиенте очищает отметины.
 part(
 	"PatternWall",

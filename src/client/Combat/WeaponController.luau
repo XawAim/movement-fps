@@ -106,6 +106,8 @@ function WeaponController.start()
 		return
 	end
 
+	Controller.setAdsTime(weapon.adsTime)
+
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
 

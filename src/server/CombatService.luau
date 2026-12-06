@@ -13,6 +13,7 @@ local Logger = require(Shared:WaitForChild("Logger"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Weapons = require(Shared:WaitForChild("Weapons"):WaitForChild("Definitions"))
 local Feel = require(Shared:WaitForChild("Weapons"):WaitForChild("Feel"))
+local Penetration = require(Shared:WaitForChild("Weapons"):WaitForChild("Penetration"))
 
 local CombatService = {}
 local started = false
@@ -157,7 +158,46 @@ local function onFireRequest(player: Player, payload: any)
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 
-	local hit = Workspace:Raycast(origin, direction * weapon.rangeStuds, params)
+	local penetration = Penetration[weapon.id] or {
+		maxDepth = 0,
+		maxWalls = 0,
+		damageMultiplier = 1,
+	}
+	local currentOrigin = origin
+	local remainingRange = weapon.rangeStuds
+	local remainingDepth = penetration.maxDepth
+	local damageScale = 1
+	local penetrations = 0
+	local hit: RaycastResult? = nil
+
+	for _ = 1, penetration.maxWalls + 1 do
+		local result = Workspace:Raycast(currentOrigin, direction * remainingRange, params)
+		if not result then
+			hit = nil
+			break
+		end
+		hit = result
+
+		local part = result.Instance
+		local penetrable = part:GetAttribute("Penetrable") == true
+		local depth = tonumber(part:GetAttribute("PenetrationDepth")) or 0
+		if penetrable and penetrations < penetration.maxWalls and depth > 0 and depth <= remainingDepth then
+			penetrations += 1
+			remainingDepth -= depth
+			damageScale *= penetration.damageMultiplier
+			local advance = result.Distance + depth + 0.05
+			remainingRange -= advance
+			if remainingRange <= 0 then
+				hit = nil
+				break
+			end
+			currentOrigin = result.Position + direction * (depth + 0.05)
+			hit = nil
+			continue
+		end
+		break
+	end
+
 	if not hit then
 		sendResult(player, {
 			sequence = payload.sequence,
@@ -178,7 +218,7 @@ local function onFireRequest(player: Player, payload: any)
 		or string.find(lowerPartName, "leg", 1, true) ~= nil
 		or string.find(lowerPartName, "foot", 1, true) ~= nil
 	local multiplier = if headshot then weapon.headshotMultiplier elseif isLimb then feel.limbMultiplier else 1
-	local damage = weapon.damage * multiplier
+	local damage = weapon.damage * multiplier * damageScale
 
 	if hitHumanoid and model ~= character and hitHumanoid.Health > 0 then
 		hitHumanoid:TakeDamage(damage)
@@ -205,7 +245,7 @@ local function onFireRequest(player: Player, payload: any)
 		damage = damage,
 		hitPart = hit.Instance.Name,
 		point = { x = hit.Position.X, y = hit.Position.Y, z = hit.Position.Z },
-		distance = hit.Distance,
+		distance = (hit.Position - origin).Magnitude,
 		headshot = headshot,
 	})
 end

@@ -27,6 +27,7 @@ local targetShift = 0
 local impulse = 0
 local aiming = false
 local aimBlend = 0
+local adsLerp = Tuning.AimLerp
 local recoilPitch = 0
 local recoilYaw = 0
 local recoilRecovery = 9
@@ -50,7 +51,7 @@ function CameraFx.start(value: Player)
 			return
 		end
 
-		aimBlend = approach(aimBlend, if aiming then 1 else 0, Tuning.AimLerp, dt)
+		aimBlend = approach(aimBlend, if aiming then 1 else 0, adsLerp, dt)
 		local fov = targetFov + (Tuning.AimFov - targetFov) * aimBlend
 		currentFov = approach(currentFov, math.clamp(fov, 40, 120), Tuning.FovLerp, dt)
 		camera.FieldOfView = currentFov
@@ -114,6 +115,12 @@ end
 
 function CameraFx.setAiming(value: boolean)
 	aiming = value
+end
+
+function CameraFx.setAdsTime(seconds: number)
+	if seconds > 0 then
+		adsLerp = -math.log(0.05) / seconds
+	end
 end
 
 function CameraFx.setHumanoid(value: Humanoid?)

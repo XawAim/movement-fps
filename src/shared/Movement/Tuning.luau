@@ -111,6 +111,11 @@ local Tuning = {
 	AimFov = 55,
 	-- 95% вскидки за ~0.29 с (ARX ADS).
 	AimLerp = 10.34,
+	DefaultAdsTime = 0.29,
+	-- Жёсткое приземление временно замедляет вскидку.
+	HardLandingSpeed = 22,
+	HardLandingAdsTimeMultiplier = 1.8,
+	HardLandingPenaltyTime = 1.0,
 	FovLerp = 12,
 	RollLerp = 8,
 	DropLerp = 10,

@@ -38,6 +38,7 @@ export type Handle = {
 	setState: (info: Info) -> (),
 	setVisible: (visible: boolean) -> (),
 	setAiming: (value: boolean) -> (),
+	setAdsTime: (seconds: number) -> (),
 	getMuzzle: () -> BasePart,
 	kick: (amount: number) -> (),
 	shake: (pitch: number, yaw: number, back: number) -> (),
@@ -86,6 +87,7 @@ function Viewmodel.start(): Handle
 			setState = function() end,
 			setVisible = function() end,
 			setAiming = function(_value: boolean) end,
+			setAdsTime = function(_seconds: number) end,
 			getMuzzle = function(): BasePart
 				return placeholder
 			end,
@@ -216,9 +218,16 @@ function Viewmodel.start(): Handle
 	end
 
 	local aiming = false
+	local adsLerp = Tuning.AimLerp
 
 	local function setAiming(value: boolean)
 		aiming = value
+	end
+
+	local function setAdsTime(seconds: number)
+		if seconds > 0 then
+			adsLerp = -math.log(0.05) / seconds
+		end
 	end
 
 	local playerGui = player:WaitForChild("PlayerGui")
@@ -446,7 +455,7 @@ function Viewmodel.start(): Handle
 				end
 			end
 
-			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-Tuning.AimLerp * dt))
+			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-adsLerp * dt))
 			local moveScale = 1 - aimBlend
 			local bobScale = 1 - aimBlend
 			local tiltScale = 1 - aimBlend
@@ -509,6 +518,7 @@ function Viewmodel.start(): Handle
 			hideCharacter(value)
 		end,
 		setAiming = setAiming,
+		setAdsTime = setAdsTime,
 		getMuzzle = function(): BasePart
 			return muzzle
 		end,

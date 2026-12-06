@@ -44,6 +44,9 @@ local animations: Animations.Handle? = nil
 local viewmodel: Viewmodel.Handle? = nil
 local hud: Hud.Handle? = nil
 local state: Motor.State = Motor.newState()
+local baseAdsTime = Tuning.DefaultAdsTime
+local landingPenaltyUntil = 0
+local landingPenaltyToken = 0
 local facingYaw = 0
 local thirdPerson = Tuning.DefaultThirdPerson
 local wasGrounded = true
@@ -426,6 +429,9 @@ local function step(dt: number)
 
 	if not mantling and not wasDiving and grounded and not wasGrounded and vertical < -20 then
 		CameraFx.impulse(math.clamp(-vertical * Tuning.LandingKickScale, 0, Tuning.LandingKickMax))
+		if -vertical >= Tuning.HardLandingSpeed then
+			Controller.applyHardLanding()
+		end
 	end
 	wasGrounded = grounded
 	lastGrounded = grounded
@@ -599,6 +605,35 @@ end
 
 function Controller.isProne(): boolean
 	return state.prone
+end
+
+local function applyAdsTime()
+	local multiplier = if os.clock() < landingPenaltyUntil then Tuning.HardLandingAdsTimeMultiplier else 1
+	local seconds = baseAdsTime * multiplier
+	CameraFx.setAdsTime(seconds)
+	local current = viewmodel
+	if current then
+		current.setAdsTime(seconds)
+	end
+end
+
+function Controller.setAdsTime(seconds: number)
+	if seconds > 0 then
+		baseAdsTime = seconds
+		applyAdsTime()
+	end
+end
+
+function Controller.applyHardLanding()
+	landingPenaltyUntil = os.clock() + Tuning.HardLandingPenaltyTime
+	landingPenaltyToken += 1
+	local token = landingPenaltyToken
+	applyAdsTime()
+	task.delay(Tuning.HardLandingPenaltyTime, function()
+		if token == landingPenaltyToken then
+			applyAdsTime()
+		end
+	end)
 end
 
 function Controller.setAiming(value: boolean)
