@@ -522,6 +522,10 @@ function WeaponController.start()
 
 		if Controller.isSprinting() then
 			Controller.suppressSprint()
+			-- Это сброс спринта выстрелом, а не отпускание Shift.
+			-- Иначе Heartbeat примет его за sprint-release и включит
+			-- sprint-to-fire на 268 мс уже после первого выстрела.
+			wasSprinting = false
 		end
 
 		sequence += 1
