@@ -5,30 +5,9 @@
 
 local Tuning = require(script.Parent.Tuning)
 
-export type State = {
-	velocity: Vector3,
-	jumpBuffer: number,
-	jumpCooldown: number,
-	coyote: number,
-	airTime: number,
-	lastLocalMove: Vector3,
-	turnSlow: number,
-	sliding: boolean,
-	slideTime: number,
-	slideDuration: number,
-	slideCooldown: number,
-	slidingDirection: Vector3,
-	diving: boolean,
-	diveTime: number,
-	diveCooldown: number,
-	prone: boolean,
-	proneTime: number,
-	proneLock: number,
-	crouching: boolean,
-	tacSprintTime: number,
-	tacSprintCooldown: number,
-	airSpeedCap: number,
-}
+local StateModule = require(script.Parent.State)
+
+export type State = StateModule.State
 
 export type Input = {
 	direction: Vector3, -- мировое направление, уже относительно камеры
@@ -61,31 +40,7 @@ export type Result = {
 local Motor = {}
 
 function Motor.newState(): State
-	return {
-		velocity = Vector3.zero,
-		jumpBuffer = 0,
-		jumpCooldown = 0,
-		coyote = 0,
-		airTime = 0,
-		lastLocalMove = Vector3.zero,
-		turnSlow = 0,
-		sliding = false,
-		slideTime = 0,
-		slideDuration = 0,
-		slideCooldown = 0,
-		slidingDirection = Vector3.zero,
-		diving = false,
-		diveTime = 0,
-		diveCooldown = 0,
-		prone = false,
-		proneTime = 0,
-		proneLock = 0,
-		diveRecovery = 0,
-		crouching = false,
-		tacSprintTime = 0,
-		tacSprintCooldown = 0,
-		airSpeedCap = 0,
-	}
+	return StateModule.new()
 end
 
 local function flatten(v: Vector3): Vector3

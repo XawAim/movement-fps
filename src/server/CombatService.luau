@@ -14,6 +14,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Weapons = require(Shared:WaitForChild("Weapons"):WaitForChild("Definitions"))
 local Feel = require(Shared:WaitForChild("Weapons"):WaitForChild("Feel"))
 local Penetration = require(Shared:WaitForChild("Weapons"):WaitForChild("Penetration"))
+local LagCompensation = require(script.Parent:WaitForChild("LagCompensation"))
 
 local CombatService = {}
 local started = false
@@ -39,16 +40,13 @@ end
 local function sendDamage(
 	player: Player,
 	weapon: any,
-	hit: RaycastResult,
+	victim: Player,
 	damage: number,
 	headshot: boolean,
 	hitPart: string,
-	remainingHealth: number
+	remainingHealth: number,
+	point: Vector3
 )
-	local victim = Players:GetPlayerFromCharacter(hit.Instance:FindFirstAncestorOfClass("Model") or hit.Instance.Parent)
-	if not victim then
-		return
-	end
 	local attackerRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local sourcePosition = if attackerRoot and attackerRoot:IsA("BasePart") then attackerRoot.Position else Vector3.zero
 	Remotes.get("DamageEvent"):FireClient(victim, {
@@ -61,7 +59,7 @@ local function sendDamage(
 		amount = damage,
 		hitPart = hitPart,
 		headshot = headshot,
-		point = { x = hit.Position.X, y = hit.Position.Y, z = hit.Position.Z },
+		point = { x = point.X, y = point.Y, z = point.Z },
 		sourcePosition = { x = sourcePosition.X, y = sourcePosition.Y, z = sourcePosition.Z },
 		remainingHealth = remainingHealth,
 	})
@@ -212,6 +210,9 @@ local function onFireRequest(player: Player, payload: any)
 	local penetrations = 0
 	local hit: RaycastResult? = nil
 
+	-- Откатываем чужие модели на момент выстрела, считаем луч, сразу возвращаем.
+	local restore = LagCompensation.rewind(player)
+
 	for _ = 1, penetration.maxWalls + 1 do
 		local result = Workspace:Raycast(currentOrigin, direction * remainingRange, params)
 		if not result then
@@ -240,19 +241,28 @@ local function onFireRequest(player: Player, payload: any)
 		break
 	end
 
+	if restore then
+		restore()
+	end
+
 	if not hit then
-		sendResult(player, {
-			sequence = payload.sequence,
-			hit = false,
-			damage = 0,
-			headshot = false,
-		})
+		task.delay(math.max(weapon.rangeStuds / weapon.bulletSpeed, 0.01), function()
+			sendResult(player, {
+				sequence = payload.sequence,
+				hit = false,
+				damage = 0,
+				headshot = false,
+			})
+		end)
 		return
 	end
 
-	local model = hit.Instance:FindFirstAncestorOfClass("Model")
+	local hitInstance = hit.Instance
+	local hitPoint = hit.Position
+	local hitDistance = (hitPoint - origin).Magnitude
+	local model = hitInstance:FindFirstAncestorOfClass("Model")
 	local hitHumanoid = model and model:FindFirstChildOfClass("Humanoid")
-	local hitPartName = hit.Instance.Name
+	local hitPartName = hitInstance.Name
 	local lowerPartName = string.lower(hitPartName)
 	local headshot = hitPartName == "Head"
 	local isLimb = string.find(lowerPartName, "arm", 1, true) ~= nil
@@ -261,32 +271,36 @@ local function onFireRequest(player: Player, payload: any)
 		or string.find(lowerPartName, "foot", 1, true) ~= nil
 	local multiplier = if headshot then weapon.headshotMultiplier elseif isLimb then feel.limbMultiplier else 1
 	local damage = weapon.damage * multiplier * damageScale
+	local victim = model and Players:GetPlayerFromCharacter(model)
 
-	local targetHealth = model and model:GetAttribute("TargetHealth")
-	if targetHealth ~= nil then
-		local health = tonumber(targetHealth) or 0
-		local nextHealth = math.max(0, health - damage)
-		model:SetAttribute("TargetHealth", nextHealth)
-		if nextHealth <= 0 then
-			damage = health
-			downTarget(model)
+	-- Пуля летит не мгновенно: урон и результат приходят после travel time.
+	task.delay(math.max(hitDistance / weapon.bulletSpeed, 0.01), function()
+		local targetHealth = model and model:GetAttribute("TargetHealth")
+		if targetHealth ~= nil then
+			local health = tonumber(targetHealth) or 0
+			local nextHealth = math.max(0, health - damage)
+			model:SetAttribute("TargetHealth", nextHealth)
+			if nextHealth <= 0 then
+				damage = health
+				downTarget(model)
+			end
+		elseif hitHumanoid and victim and victim ~= player and hitHumanoid.Health > 0 then
+			hitHumanoid:TakeDamage(damage)
+			sendDamage(player, weapon, victim, damage, headshot, hitPartName, hitHumanoid.Health, hitPoint)
+		else
+			damage = 0
 		end
-	elseif hitHumanoid and model ~= character and hitHumanoid.Health > 0 then
-		hitHumanoid:TakeDamage(damage)
-		sendDamage(player, weapon, hit, damage, headshot, hitPartName, hitHumanoid.Health)
-	else
-		damage = 0
-	end
 
-	sendResult(player, {
-		sequence = payload.sequence,
-		hit = true,
-		damage = damage,
-		hitPart = hit.Instance.Name,
-		point = { x = hit.Position.X, y = hit.Position.Y, z = hit.Position.Z },
-		distance = (hit.Position - origin).Magnitude,
-		headshot = headshot,
-	})
+		sendResult(player, {
+			sequence = payload.sequence,
+			hit = true,
+			damage = damage,
+			hitPart = hitPartName,
+			point = { x = hitPoint.X, y = hitPoint.Y, z = hitPoint.Z },
+			distance = hitDistance,
+			headshot = headshot,
+		})
+	end)
 end
 
 function CombatService.start()
@@ -296,6 +310,7 @@ function CombatService.start()
 	started = true
 
 	Remotes.onServer("FireRequest", onFireRequest)
+	LagCompensation.start()
 	Players.RespawnTime = Config.Match.RespawnSeconds
 
 	local function applyPlayerHealth(character: Model)
@@ -321,6 +336,7 @@ function CombatService.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastShot[player] = nil
 		shotStates[player] = nil
+		LagCompensation.clearPlayer(player)
 	end)
 
 	Logger.info("CombatService", "sandbox combat started")
