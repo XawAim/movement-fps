@@ -164,7 +164,34 @@ function Viewmodel.start(): Handle
 		return Color3.fromRGB(255, 216, 0)
 	end
 
-	local function makeArm(name: string, partName: string, hand: Vector3, shoulder: Vector3, fallbackColor: Color3)
+	local armRig: { { part: BasePart, hand: Vector3, side: Vector3 } } = {}
+	local armBackVector = Vector3.zero
+
+	local function updateArm(entry: { part: BasePart, hand: Vector3, side: Vector3 })
+		local hand = entry.hand + WeaponViewConfig.ArmOffset
+		local shoulder = hand + armBackVector * WeaponViewConfig.ArmBack + entry.side
+		local center = (hand + shoulder) * 0.5
+		local length = (hand - shoulder).Magnitude
+		entry.part.Size = Vector3.new(
+			WeaponViewConfig.ArmThickness,
+			WeaponViewConfig.ArmThickness,
+			length * WeaponViewConfig.ArmLengthScale
+		)
+		entry.part.CFrame = CFrame.lookAt(center, hand)
+			* CFrame.Angles(
+				WeaponViewConfig.ArmRotation.X,
+				WeaponViewConfig.ArmRotation.Y,
+				WeaponViewConfig.ArmRotation.Z
+			)
+	end
+
+	local function updateArms()
+		for _, entry in armRig do
+			updateArm(entry)
+		end
+	end
+
+	local function makeArm(name: string, partName: string, hand: Vector3, side: Vector3, fallbackColor: Color3)
 		local character = Players.LocalPlayer.Character
 		local source = character and character:FindFirstChild(partName)
 		local arm: BasePart
@@ -175,20 +202,6 @@ function Viewmodel.start(): Handle
 			block.Color = fallbackColor
 			arm = block
 		end
-		local center = (hand + shoulder) * 0.5
-		local length = (hand - shoulder).Magnitude
-		arm.Size = Vector3.new(
-			WeaponViewConfig.ArmThickness,
-			WeaponViewConfig.ArmThickness,
-			length * WeaponViewConfig.ArmLengthScale
-		)
-		-- Тонкая рука идёт от плеча к точке хвата на оружии.
-		arm.CFrame = CFrame.lookAt(center, hand)
-			* CFrame.Angles(
-				WeaponViewConfig.ArmRotation.X,
-				WeaponViewConfig.ArmRotation.Y,
-				WeaponViewConfig.ArmRotation.Z
-			)
 		arm.Name = name
 		arm.Anchored = true
 		arm.CanCollide = false
@@ -197,7 +210,9 @@ function Viewmodel.start(): Handle
 		arm.CastShadow = false
 		arm.Material = Enum.Material.SmoothPlastic
 		arm.Parent = model
-		return arm
+		local entry = { part = arm, hand = hand, side = side }
+		table.insert(armRig, entry)
+		updateArm(entry)
 	end
 
 	if aimLocal then
@@ -206,16 +221,17 @@ function Viewmodel.start(): Handle
 		-- Правая — на заднюю рукоять, левая — на цевьё.
 		-- Локальный X зеркалится из-за разворота оружия: правая рука
 		-- визуально справа идёт к задней рукояти, левая — к цевью.
-		local back = (rear - muzzleLocal).Unit
-		local armOffset = WeaponViewConfig.ArmOffset
-		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.05, -0.5, 0) + armOffset
-		local leftHand = rear:Lerp(muzzleLocal, 0.56) + Vector3.new(0.05, -0.44, 0) + armOffset
-		-- Плечи всегда со стороны приклада, независимо от разворота модели.
-		local armBack = WeaponViewConfig.ArmBack
-		local rightShoulder = rightHand + back * armBack + Vector3.new(-0.42, 0.28, 0)
-		local leftShoulder = leftHand + back * armBack + Vector3.new(0.42, 0.28, 0)
-		makeArm("ViewmodelLeftArm", "Left Arm", leftHand, leftShoulder, avatarArmColor("LeftArmColor3"))
-		makeArm("ViewmodelRightArm", "Right Arm", rightHand, rightShoulder, avatarArmColor("RightArmColor3"))
+		armBackVector = (rear - muzzleLocal).Unit
+		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.05, -0.5, 0)
+		local leftHand = rear:Lerp(muzzleLocal, 0.56) + Vector3.new(0.05, -0.44, 0)
+		makeArm("ViewmodelLeftArm", "Left Arm", leftHand, Vector3.new(0.42, 0.28, 0), avatarArmColor("LeftArmColor3"))
+		makeArm(
+			"ViewmodelRightArm",
+			"Right Arm",
+			rightHand,
+			Vector3.new(-0.42, 0.28, 0),
+			avatarArmColor("RightArmColor3")
+		)
 	end
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
@@ -651,6 +667,7 @@ function Viewmodel.start(): Handle
 			pose = pose * CFrame.new():Lerp(aimPose, aimBlend)
 			pose = pose * actionPose
 
+			updateArms()
 			model:PivotTo(currentCamera.CFrame * pose)
 		end)
 		if not ok then
