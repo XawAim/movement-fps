@@ -30,6 +30,9 @@ local aimBlend = 0
 local recoilPitch = 0
 local recoilYaw = 0
 local recoilRecovery = 9
+local shakePitch = 0
+local shakeYaw = 0
+local shakeRecovery = 30
 
 local function approach(current: number, target: number, speed: number, dt: number): number
 	return current + (target - current) * (1 - math.exp(-speed * dt))
@@ -60,9 +63,14 @@ function CameraFx.start(value: Player)
 		local recovery = math.exp(-recoilRecovery * dt)
 		recoilPitch *= recovery
 		recoilYaw *= recovery
+		local shakeDecay = math.exp(-shakeRecovery * dt)
+		shakePitch *= shakeDecay
+		shakeYaw *= shakeDecay
 
-		if math.abs(currentRoll) > 1e-4 or math.abs(recoilPitch) > 1e-4 or math.abs(recoilYaw) > 1e-4 then
-			camera.CFrame = camera.CFrame * CFrame.Angles(recoilPitch, recoilYaw, currentRoll)
+		local pitch = recoilPitch + shakePitch
+		local yaw = recoilYaw + shakeYaw
+		if math.abs(currentRoll) > 1e-4 or math.abs(pitch) > 1e-4 or math.abs(yaw) > 1e-4 then
+			camera.CFrame = camera.CFrame * CFrame.Angles(pitch, yaw, currentRoll)
 		end
 
 		-- Смещение через Humanoid: стандартная камера сама обходит препятствия.
@@ -79,9 +87,17 @@ function CameraFx.addRecoil(pitch: number, yaw: number, recovery: number)
 	recoilRecovery = math.max(recovery, 1)
 end
 
+function CameraFx.addShake(pitch: number, yaw: number, recovery: number)
+	shakePitch = math.clamp(shakePitch + pitch, -0.12, 0.12)
+	shakeYaw = math.clamp(shakeYaw + yaw, -0.12, 0.12)
+	shakeRecovery = math.max(recovery, 1)
+end
+
 function CameraFx.resetRecoil()
 	recoilPitch = 0
 	recoilYaw = 0
+	shakePitch = 0
+	shakeYaw = 0
 end
 
 function CameraFx.setAiming(value: boolean)

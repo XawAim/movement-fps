@@ -229,8 +229,8 @@ function WeaponController.start()
 		-- легко теряется за оружием.
 		local billboard = Instance.new("BillboardGui")
 		billboard.Name = "MuzzleFlashGui"
-		billboard.Size = UDim2.fromOffset(80, 80)
-		billboard.AlwaysOnTop = true
+		billboard.Size = UDim2.fromOffset(64, 64)
+		billboard.AlwaysOnTop = false
 		billboard.LightInfluence = 0
 		billboard.Adornee = muzzle
 		billboard.Parent = muzzle
@@ -367,25 +367,40 @@ function WeaponController.start()
 			origin = { x = origin.X, y = origin.Y, z = origin.Z },
 			direction = { x = direction.X, y = direction.Y, z = direction.Z },
 			ads = aiming,
+			crouching = Controller.isCrouching(),
 		})
 
 		-- Отдача и визуальный фидбек сразу, не ждём сервер.
-		-- Паттерн детерминированный: его можно выучить и компенсировать.
+		-- В ADS — читаемый паттерн, от бедра — только тряска без подрыва.
 		local now = os.clock()
-		if now - lastShotAt > feel.recoilReset then
+		if aiming then
+			if now - lastShotAt > feel.recoilReset then
+				shotIndex = 0
+			end
+			shotIndex += 1
+			lastShotAt = now
+			local pattern = feel.recoilPattern
+			local step = pattern[((shotIndex - 1) % #pattern) + 1]
+			CameraFx.addRecoil(
+				math.rad(step.pitchDeg) * feel.adsRecoilMultiplier,
+				math.rad(step.yawDeg) * feel.adsRecoilMultiplier,
+				feel.recoilRecovery
+			)
+			CameraFx.addShake(
+				math.rad((math.random() * 2 - 1) * feel.adsShakePitchDeg),
+				math.rad((math.random() * 2 - 1) * feel.adsShakeYawDeg),
+				feel.shakeRecovery
+			)
+			Controller.kickViewmodel(feel.viewmodelKick * 0.4)
+		else
 			shotIndex = 0
+			lastShotAt = now
+			CameraFx.addShake(
+				math.rad((math.random() * 2 - 1) * feel.hipShakePitchDeg),
+				math.rad((math.random() * 2 - 1) * feel.hipShakeYawDeg),
+				feel.shakeRecovery
+			)
 		end
-		shotIndex += 1
-		lastShotAt = now
-		local pattern = feel.recoilPattern
-		local step = pattern[((shotIndex - 1) % #pattern) + 1]
-		local recoilScale = if aiming then feel.adsRecoilMultiplier else 1
-		CameraFx.addRecoil(
-			math.rad(step.pitchDeg) * recoilScale,
-			math.rad(step.yawDeg) * recoilScale,
-			feel.recoilRecovery
-		)
-		Controller.kickViewmodel(feel.viewmodelKick * (if aiming then 0.7 else 1))
 		showMuzzleFlash()
 		crosshair.kick(4)
 		if shotSound.SoundId ~= "" then

@@ -357,26 +357,32 @@ function Viewmodel.start(): Handle
 			end
 
 			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-12 * dt))
+			local moveScale = 1 - aimBlend
+			local bobScale = 1 - aimBlend * 0.85
+			local tiltScale = 1 - aimBlend * 0.8
 			local aimPose = CFrame.new(WeaponViewConfig.AimOffset)
 				* CFrame.Angles(
 					WeaponViewConfig.AimRotation.X,
 					WeaponViewConfig.AimRotation.Y,
 					WeaponViewConfig.AimRotation.Z
 				)
+			local adsSway =
+				CFrame.new(math.sin(phase * 0.5) * 0.0022 * speedFactor, math.cos(phase) * 0.0016 * speedFactor, 0)
 
 			local kickPose = CFrame.new(0, 0, kick) * CFrame.Angles(-kick * 1.2, 0, 0)
 			local pose = configPose()
 				* sway
-				* CFrame.new(bobX + state.lateral * 0.008, bobY + landDip, 0)
-				* CFrame.Angles(airTilt, 0, lateralLean)
+				* CFrame.new(bobX * bobScale + state.lateral * 0.008 * moveScale, bobY * bobScale + landDip, 0)
+				* CFrame.Angles(airTilt * tiltScale, 0, lateralLean * tiltScale)
 				* kickPose
-			pose = pose * CFrame.new():Lerp(slidePose, slideBlend)
-			pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend)
-			pose = pose * CFrame.new():Lerp(tacSprintPose, tacSprintBlend)
-			pose = pose * CFrame.new():Lerp(crouchPose, crouchBlend)
-			pose = pose * CFrame.new():Lerp(divePose, diveBlend)
-			pose = pose * CFrame.new():Lerp(pronePose, proneBlend)
-			pose = pose * CFrame.new():Lerp(mantlePose, mantleBlend)
+			pose = pose * CFrame.new():Lerp(slidePose, slideBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(tacSprintPose, tacSprintBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(crouchPose, crouchBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(divePose, diveBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(pronePose, proneBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(mantlePose, mantleBlend * moveScale)
+			pose = pose * CFrame.new():Lerp(adsSway, aimBlend)
 			pose = pose * CFrame.new():Lerp(aimPose, aimBlend)
 			pose = pose * actionPose
 

@@ -63,7 +63,8 @@ function GunTuner.start()
 				.. "scale   %.2f (HIP)\n"
 				.. "arrows X/Y  PgUp/PgDn Z\n"
 				.. "I/K X  J/L Y  U/O Z  [ ] scale\n"
-				.. "Shift fine  Ctrl coarse",
+				.. "Shift fine  Ctrl coarse\n"
+				.. "F8 export to Output",
 			if aimMode then "ADS" else "HIP",
 			o.X,
 			o.Y,
@@ -99,6 +100,34 @@ function GunTuner.start()
 		end
 	end
 
+	local function export()
+		local o = WeaponViewConfig.Offset
+		local r = WeaponViewConfig.Rotation
+		local ao = WeaponViewConfig.AimOffset
+		local ar = WeaponViewConfig.AimRotation
+		print("WeaponViewConfig = {")
+		print(string.format("\tOffset = Vector3.new(%.3f, %.3f, %.3f),", o.X, o.Y, o.Z))
+		print(
+			string.format(
+				"\tRotation = Vector3.new(math.rad(%.1f), math.rad(%.1f), math.rad(%.1f)),",
+				math.deg(r.X),
+				math.deg(r.Y),
+				math.deg(r.Z)
+			)
+		)
+		print(string.format("\tScale = %.2f,", WeaponViewConfig.Scale))
+		print(string.format("\tAimOffset = Vector3.new(%.3f, %.3f, %.3f),", ao.X, ao.Y, ao.Z))
+		print(
+			string.format(
+				"\tAimRotation = Vector3.new(math.rad(%.1f), math.rad(%.1f), math.rad(%.1f)),",
+				math.deg(ar.X),
+				math.deg(ar.Y),
+				math.deg(ar.Z)
+			)
+		)
+		print("}")
+	end
+
 	label.Text = format()
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, _processed: boolean)
@@ -118,6 +147,9 @@ function GunTuner.start()
 		elseif key == Enum.KeyCode.F6 then
 			aimMode = not aimMode
 			label.Text = format()
+			return
+		elseif key == Enum.KeyCode.F8 then
+			export()
 			return
 		end
 

@@ -110,8 +110,9 @@ local function onFireRequest(player: Player, payload: any)
 
 	local ads = payload.ads == true
 	local adsSpreadMultiplier = if ads then feel.adsSpreadMultiplier else 1
-	local bloomScale = if ads then feel.adsBloomMultiplier else 1
-	local baseSpread = math.rad(weapon.spreadDeg) * adsSpreadMultiplier
+	local crouchScale = if payload.crouching == true then feel.crouchSpreadMultiplier else 1
+	local bloomScale = (if ads then feel.adsBloomMultiplier else 1) * crouchScale
+	local baseSpread = math.rad(weapon.spreadDeg) * adsSpreadMultiplier * crouchScale
 	local maxBloom = feel.maxBloom * bloomScale
 	local spread = baseSpread + math.min(maxBloom, shotState.bloom * bloomScale)
 	local rng = Random.new(payload.sequence * 7919 + player.UserId)

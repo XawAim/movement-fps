@@ -584,6 +584,10 @@ function Controller.applyCorrection(payload: any)
 	end
 end
 
+function Controller.isCrouching(): boolean
+	return state.crouching
+end
+
 function Controller.setAiming(value: boolean)
 	CameraFx.setAiming(value)
 	local current = viewmodel
