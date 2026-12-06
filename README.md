@@ -48,6 +48,7 @@ lune run tests/run.luau
 | - / = | FOV меньше / больше |
 | R | перезарядка viewmodel |
 | F | осмотр оружия |
+| LMB | стрельба |
 | RMB | прицеливание |
 
 Все числа движения — в `src/shared/Movement/Tuning.luau`.

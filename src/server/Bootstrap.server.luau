@@ -11,6 +11,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local ServiceRegistry = require(Shared:WaitForChild("ServiceRegistry"))
 local TestGuns = require(Shared:WaitForChild("Weapons"):WaitForChild("TestGuns"))
 local MovementGuard = require(script.Parent:WaitForChild("MovementGuard"))
+local CombatService = require(script.Parent:WaitForChild("CombatService"))
 
 local Workspace = game:GetService("Workspace")
 local Assets = ReplicatedStorage:WaitForChild("Assets")
@@ -62,6 +63,14 @@ ServiceRegistry.register({
 	priority = 20,
 	start = function()
 		MovementGuard.start()
+	end,
+})
+
+ServiceRegistry.register({
+	name = "CombatService",
+	priority = 30,
+	start = function()
+		CombatService.start()
 	end,
 })
 

@@ -1,0 +1,160 @@
+--!strict
+-- Серверный сандбокс-бой: FireRequest -> raycast -> урон -> ShotResult.
+-- Патроны пока бесконечные; это первый боевой срез, без match flow.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Contracts = require(Shared:WaitForChild("Contracts"))
+local Logger = require(Shared:WaitForChild("Logger"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Weapons = require(Shared:WaitForChild("Weapons"):WaitForChild("Definitions"))
+
+local CombatService = {}
+local started = false
+local lastShot: { [Player]: number } = {}
+
+local function sendResult(player: Player, payload: any)
+	local result = {
+		version = Contracts.VERSION,
+		sequence = payload.sequence,
+		hit = payload.hit,
+		damage = payload.damage,
+		hitPart = payload.hitPart,
+		point = payload.point,
+		distance = payload.distance,
+		headshot = payload.headshot,
+	}
+	local remote = Remotes.get("ShotResult") :: any
+	remote:FireClient(player, result)
+end
+
+local function downTarget(model: Model)
+	if model:GetAttribute("TargetDown") == true then
+		return
+	end
+
+	model:SetAttribute("TargetDown", true)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Transparency = 1
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+		end
+	end
+
+	local respawnSeconds = tonumber(model:GetAttribute("TargetRespawnSeconds")) or 3
+	task.delay(respawnSeconds, function()
+		if not model.Parent then
+			return
+		end
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.Transparency = 0
+				descendant.CanCollide = true
+				descendant.CanQuery = true
+			end
+		end
+		model:SetAttribute("TargetHealth", model:GetAttribute("TargetMaxHealth"))
+		model:SetAttribute("TargetDown", false)
+	end)
+end
+
+local function onFireRequest(player: Player, payload: any)
+	local weapon = Weapons[payload.weaponId]
+	if not weapon then
+		return
+	end
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not humanoid or not root or not root:IsA("BasePart") or humanoid.Health <= 0 then
+		return
+	end
+
+	local now = os.clock()
+	local interval = 60 / weapon.rpm
+	local previous = lastShot[player]
+	if previous and now - previous < interval - 0.005 then
+		return
+	end
+	lastShot[player] = now
+
+	local origin = Vector3.new(payload.origin.x, payload.origin.y, payload.origin.z)
+	local direction = Vector3.new(payload.direction.x, payload.direction.y, payload.direction.z)
+	local reference = root.Position + Vector3.new(0, 1.5, 0)
+	if (origin - reference).Magnitude > 10 then
+		Logger.warn("CombatService", string.format("%s fire origin rejected", player.Name))
+		return
+	end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+
+	local hit = Workspace:Raycast(origin, direction * weapon.rangeStuds, params)
+	if not hit then
+		sendResult(player, {
+			sequence = payload.sequence,
+			hit = false,
+			damage = 0,
+			headshot = false,
+		})
+		return
+	end
+
+	local model = hit.Instance:FindFirstAncestorOfClass("Model")
+	local hitHumanoid = model and model:FindFirstChildOfClass("Humanoid")
+	local headshot = hit.Instance.Name == "Head"
+	local damage = weapon.damage * (if headshot then weapon.headshotMultiplier else 1)
+
+	if hitHumanoid and model ~= character and hitHumanoid.Health > 0 then
+		hitHumanoid:TakeDamage(damage)
+	elseif model then
+		local targetHealth = model:GetAttribute("TargetHealth")
+		if targetHealth ~= nil then
+			local health = tonumber(targetHealth) or 0
+			local nextHealth = math.max(0, health - damage)
+			model:SetAttribute("TargetHealth", nextHealth)
+			if nextHealth <= 0 then
+				damage = health
+				downTarget(model)
+			end
+		else
+			damage = 0
+		end
+	else
+		damage = 0
+	end
+
+	sendResult(player, {
+		sequence = payload.sequence,
+		hit = true,
+		damage = damage,
+		hitPart = hit.Instance.Name,
+		point = { x = hit.Position.X, y = hit.Position.Y, z = hit.Position.Z },
+		distance = hit.Distance,
+		headshot = headshot,
+	})
+end
+
+function CombatService.start()
+	if started then
+		return
+	end
+	started = true
+
+	Remotes.onServer("FireRequest", onFireRequest)
+	Players.RespawnTime = Config.Match.RespawnSeconds
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastShot[player] = nil
+	end)
+
+	Logger.info("CombatService", "sandbox combat started")
+end
+
+return CombatService

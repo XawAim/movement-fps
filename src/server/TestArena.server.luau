@@ -71,6 +71,25 @@ local function sign(text: string, position: Vector3)
 	label.Parent = billboard
 end
 
+-- Мишень для боевого сандбокса: тело + голова, здоровье на модели.
+local function targetDummy(x: number, z: number)
+	local model = Instance.new("Model")
+	model.Name = "TargetDummy"
+
+	local body = part("Body", Vector3.new(4, 6, 2), CFrame.new(x, 3.6, z), ACCENT, Enum.Material.Metal)
+	body.Parent = model
+
+	local head = part("Head", Vector3.new(2, 2, 2), CFrame.new(x, 7.6, z), MARK, Enum.Material.Metal)
+	head.Parent = model
+
+	model.PrimaryPart = body
+	model:SetAttribute("TargetHealth", 100)
+	model:SetAttribute("TargetMaxHealth", 100)
+	model:SetAttribute("TargetRespawnSeconds", 3)
+	model:SetAttribute("TargetDown", false)
+	model.Parent = folder
+end
+
 -- Рампа между двумя точками по Z и Y.
 local function ramp(x: number, zStart: number, zEnd: number, yStart: number, yEnd: number, width: number)
 	local dz = zEnd - zStart
@@ -117,7 +136,16 @@ spawn.Parent = folder
 part("StartPad", Vector3.new(12, 0.1, 12), CFrame.new(0, 0.66, 4), ACCENT, Enum.Material.SmoothPlastic, false)
 sign("MOVEMENT GYM", Vector3.new(0, 5, -2))
 sign("START", Vector3.new(0, 4, 4))
-sign("SHIFT  SPRINT\nSHIFT x2  TAC\nC  SLIDE\nZ  DIVE\nX  PRONE\nSPACE  JUMP / MANTLE", Vector3.new(-9, 5, 2))
+sign(
+	"SHIFT  SPRINT\nSHIFT x2  TAC\nC  SLIDE\nZ  DIVE\nX  PRONE\nSPACE  JUMP / MANTLE\nLMB  FIRE",
+	Vector3.new(-9, 5, 2)
+)
+
+-- Мишени для стрельбы.
+for _, z in { -30, -42, -54 } do
+	targetDummy(-14, z)
+end
+sign("SHOOT", Vector3.new(-14, 9, -30))
 
 -- Прямая: метка каждые 10 студов, подпись каждые 50.
 for i = 1, 20 do
