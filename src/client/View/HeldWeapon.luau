@@ -142,7 +142,7 @@ function HeldWeapon.build(assetName: string?): Built?
 	-- Импортёр принёс Model.Scale ≈ 5.55. Model:ScaleTo задаёт
 	-- абсолютный масштаб, поэтому цель надо умножать на текущий Scale,
 	-- иначе ствол ужимается в ~0.35 студа.
-	local importedScale = model.Scale
+	local importedScale = model:GetScale()
 
 	-- Импортированные маркеры ARX приехали отдельными Model с дикими
 	-- координатами и раздували bbox. Их пересоберём по реальным частям.
