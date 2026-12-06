@@ -26,7 +26,7 @@ local sequence = 0
 local firing = false
 local aiming = false
 local adsFromSlide = false
-local restoreSprintAfterAction = false
+local sprintRestoreOnUnzoom = false
 local accumulator = 0
 local shotIndex = 0
 local lastShotAt = 0
@@ -630,8 +630,10 @@ function WeaponController.start()
 		-- зависеть от того, что Roblox посчитал клик обработанным.
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
 			aiming = true
-			restoreSprintAfterAction = false
 			adsFromSlide = Controller.isSliding() or Controller.isDiving()
+			-- Если зум начат в слайде/дайве, после выхода из него
+			-- спринт возвращаем сразу, даже если действие уже кончилось.
+			sprintRestoreOnUnzoom = adsFromSlide
 			Controller.setAiming(true)
 			crosshair.setVisible(false)
 			return
@@ -660,10 +662,11 @@ function WeaponController.start()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			local wasAiming = aiming
 			aiming = false
-			if wasAiming and (Controller.isSliding() or Controller.isDiving()) then
-				restoreSprintAfterAction = true
+			if wasAiming and sprintRestoreOnUnzoom then
+				Controller.restoreSprint()
 			end
 			adsFromSlide = false
+			sprintRestoreOnUnzoom = false
 			Controller.setAiming(false)
 			crosshair.setVisible(true)
 		end
@@ -673,10 +676,6 @@ function WeaponController.start()
 		crosshair.update(dt)
 
 		local slidingOrDiving = Controller.isSliding() or Controller.isDiving()
-		if restoreSprintAfterAction and not slidingOrDiving then
-			Controller.restoreSprint()
-			restoreSprintAfterAction = false
-		end
 		-- Если зум начался в слайде/дайве, на выходе из действия Shift
 		-- сбрасывается в ран, а ADS остаётся. Новое нажатие Shift уже
 		-- снимает ADS обычным правилом.
@@ -684,6 +683,7 @@ function WeaponController.start()
 			Controller.suppressSprint()
 			wasSprinting = false
 			adsFromSlide = false
+			-- sprintRestoreOnUnzoom остаётся: при отпускании RMB вернём спринт.
 		end
 		local sprinting = Controller.isSprinting()
 		if aiming and sprinting and not slidingOrDiving then
@@ -691,6 +691,7 @@ function WeaponController.start()
 			-- там Shift ещё зажат, хотя действие уже не спринт.
 			aiming = false
 			adsFromSlide = false
+			sprintRestoreOnUnzoom = false
 			Controller.setAiming(false)
 			crosshair.setVisible(true)
 		end
