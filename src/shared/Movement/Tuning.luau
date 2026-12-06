@@ -12,6 +12,9 @@ local Tuning = {
 	TacSprintSpeed = 27, -- 7.56 м/с
 	CrouchSpeed = 6, -- 1.68 м/с
 	ProneSpeed = 3, -- 0.84 м/с
+	-- ADS режет мобильность, но не превращает бойца в статую.
+	AdsWalkSpeed = 9.5,
+	AdsCrouchSpeed = 4.5,
 
 	-- Отклик, студы/сек^2. Земля резкая, как в COD.
 	GroundAccel = 170,

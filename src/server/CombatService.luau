@@ -110,19 +110,16 @@ local function onFireRequest(player: Player, payload: any)
 	shotState.lastTime = now
 
 	local ads = payload.ads == true
-	local direction = aimDirection
-	if ads then
-		-- В ADS нет случайного конуса: пуля идёт ровно туда, куда смотрит
-		-- прицел с учётом паттерна отдачи. Разброс — только от бедра.
-		shotState.bloom = 0
-	else
-		local stanceScale = if payload.prone == true
-			then feel.proneSpreadMultiplier
-			elseif payload.crouching == true then feel.crouchSpreadMultiplier
-			else 1
-		local baseSpread = math.rad(weapon.spreadDeg) * stanceScale
-		local maxBloom = feel.maxBloom * stanceScale
-		local spread = baseSpread + math.min(maxBloom, shotState.bloom * stanceScale)
+	local stanceScale = if payload.prone == true
+		then feel.proneSpreadMultiplier
+		elseif payload.crouching == true then feel.crouchSpreadMultiplier
+		else 1
+	local speed = if root and root:IsA("BasePart")
+		then Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+		else 0
+	local moving = speed > 2
+
+	local function scatter(spread: number): Vector3
 		local rng = Random.new(payload.sequence * 7919 + player.UserId)
 		local right = aimDirection:Cross(Vector3.yAxis)
 		if right.Magnitude < 1e-4 then
@@ -132,8 +129,25 @@ local function onFireRequest(player: Player, payload: any)
 		local up = right:Cross(aimDirection).Unit
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local radius = spread * math.sqrt(rng:NextNumber(0, 1))
-		direction = (aimDirection + right * math.cos(angle) * radius + up * math.sin(angle) * radius).Unit
+		return (aimDirection + right * math.cos(angle) * radius + up * math.sin(angle) * radius).Unit
+	end
 
+	local direction = aimDirection
+	if ads then
+		-- В ADS нет случайного конуса стоя. В движении появляется небольшой
+		-- штраф, чтобы стрейф не был бесплатным лазером.
+		shotState.bloom = 0
+		if moving then
+			direction = scatter(math.rad(weapon.spreadDeg) * feel.adsMovingSpreadMultiplier * stanceScale)
+		end
+	else
+		local baseSpread = math.rad(weapon.spreadDeg) * stanceScale
+		if moving then
+			baseSpread *= feel.hipMovingSpreadMultiplier
+		end
+		local maxBloom = feel.maxBloom * stanceScale
+		local spread = baseSpread + math.min(maxBloom, shotState.bloom * stanceScale)
+		direction = scatter(spread)
 		shotState.bloom = math.min(feel.maxBloom, shotState.bloom + feel.bloomPerShot)
 	end
 

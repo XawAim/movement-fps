@@ -42,6 +42,7 @@ export type Input = {
 	slide: boolean, -- нажатие
 	dive: boolean, -- нажатие
 	jump: boolean, -- нажатие
+	ads: boolean, -- прицеливание
 }
 
 export type Ground = {
@@ -405,7 +406,9 @@ function Motor.step(state: State, input: Input, ground: Ground, dt: number): Res
 		elseif not sliding then
 			if grounded then
 				local targetSpeed: number
-				if crouching then
+				if input.ads then
+					targetSpeed = if crouching then Tuning.AdsCrouchSpeed else Tuning.AdsWalkSpeed
+				elseif crouching then
 					targetSpeed = Tuning.CrouchSpeed
 				elseif input.sprint then
 					targetSpeed = if tacSprintTime > 0 then Tuning.TacSprintSpeed else Tuning.SprintSpeed

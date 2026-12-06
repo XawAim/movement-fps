@@ -334,6 +334,7 @@ local function step(dt: number)
 				slide = pendingSlide,
 				dive = pendingDive,
 				jump = pendingJump,
+				ads = CameraFx.getAimBlend() > 0.35,
 			}
 
 			local result = Motor.step(
