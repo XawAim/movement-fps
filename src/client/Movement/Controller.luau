@@ -442,7 +442,7 @@ local function step(dt: number)
 
 	-- Камера: FOV на разгон, просадка и наклон под состояние.
 	local lateral = lateralInput(direction)
-	local aimStability = 1 - CameraFx.getAimBlend() * 0.85
+	local aimStability = 1 - CameraFx.getAimBlend()
 	local fovAdd = 0
 	local drop = 0
 	local roll = -lateral * Tuning.StrafeRoll * aimStability

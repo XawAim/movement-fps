@@ -391,16 +391,17 @@ function Viewmodel.start(): Handle
 
 			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-12 * dt))
 			local moveScale = 1 - aimBlend
-			local bobScale = 1 - aimBlend * 0.85
-			local tiltScale = 1 - aimBlend * 0.8
+			local bobScale = 1 - aimBlend
+			local tiltScale = 1 - aimBlend
 			local aimPose = CFrame.new(WeaponViewConfig.AimOffset)
 				* CFrame.Angles(
 					WeaponViewConfig.AimRotation.X,
 					WeaponViewConfig.AimRotation.Y,
 					WeaponViewConfig.AimRotation.Z
 				)
-			local adsSway =
-				CFrame.new(math.sin(phase * 0.5) * 0.0022 * speedFactor, math.cos(phase) * 0.0016 * speedFactor, 0)
+			-- Дыхание в ADS: плавное, не зависит от ввода и не дёргается при стрейфе.
+			local swayClock = os.clock()
+			local adsSway = CFrame.new(math.sin(swayClock * 1.3) * 0.0015, math.cos(swayClock * 1.7) * 0.001, 0)
 
 			local kickPose = CFrame.new(0, 0, kick + shakeBack) * CFrame.Angles(-kick * 1.2 + shakePitch, shakeYaw, 0)
 			local pose = configPose()

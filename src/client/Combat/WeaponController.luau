@@ -389,6 +389,7 @@ function WeaponController.start()
 			CameraFx.addScreenShake(
 				(math.random() * 2 - 1) * feel.adsScreenShake,
 				(math.random() * 2 - 1) * feel.adsScreenShake,
+				math.rad((math.random() * 2 - 1) * feel.adsScreenShakeRoll),
 				feel.shakeRecovery
 			)
 			Controller.shakeViewmodel(
@@ -403,6 +404,7 @@ function WeaponController.start()
 			CameraFx.addScreenShake(
 				(math.random() * 2 - 1) * feel.hipScreenShake,
 				(math.random() * 2 - 1) * feel.hipScreenShake,
+				math.rad((math.random() * 2 - 1) * feel.hipScreenShakeRoll),
 				feel.shakeRecovery
 			)
 			Controller.shakeViewmodel(

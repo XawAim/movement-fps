@@ -32,6 +32,7 @@ local recoilYaw = 0
 local recoilRecovery = 9
 local shakeX = 0
 local shakeY = 0
+local shakeRoll = 0
 local shakeRecovery = 30
 
 local function approach(current: number, target: number, speed: number, dt: number): number
@@ -66,9 +67,11 @@ function CameraFx.start(value: Player)
 		local shakeDecay = math.exp(-shakeRecovery * dt)
 		shakeX *= shakeDecay
 		shakeY *= shakeDecay
+		shakeRoll *= shakeDecay
 
-		if math.abs(currentRoll) > 1e-4 or math.abs(recoilPitch) > 1e-4 or math.abs(recoilYaw) > 1e-4 then
-			camera.CFrame = camera.CFrame * CFrame.Angles(recoilPitch, recoilYaw, currentRoll)
+		local totalRoll = currentRoll + shakeRoll
+		if math.abs(totalRoll) > 1e-4 or math.abs(recoilPitch) > 1e-4 or math.abs(recoilYaw) > 1e-4 then
+			camera.CFrame = camera.CFrame * CFrame.Angles(recoilPitch, recoilYaw, totalRoll)
 		end
 
 		-- Тряска — только смещение камеры, LookVector не меняется.
@@ -90,9 +93,10 @@ function CameraFx.addRecoil(pitch: number, yaw: number, recovery: number)
 	recoilRecovery = math.max(recovery, 1)
 end
 
-function CameraFx.addScreenShake(x: number, y: number, recovery: number)
-	shakeX = math.clamp(shakeX + x, -0.2, 0.2)
-	shakeY = math.clamp(shakeY + y, -0.2, 0.2)
+function CameraFx.addScreenShake(x: number, y: number, roll: number, recovery: number)
+	shakeX = math.clamp(shakeX + x, -0.25, 0.25)
+	shakeY = math.clamp(shakeY + y, -0.25, 0.25)
+	shakeRoll = math.clamp(shakeRoll + roll, -0.06, 0.06)
 	shakeRecovery = math.max(recovery, 1)
 end
 
@@ -105,6 +109,7 @@ function CameraFx.resetRecoil()
 	recoilYaw = 0
 	shakeX = 0
 	shakeY = 0
+	shakeRoll = 0
 end
 
 function CameraFx.setAiming(value: boolean)
