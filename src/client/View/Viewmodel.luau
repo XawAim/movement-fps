@@ -110,6 +110,12 @@ function Viewmodel.start(): Handle
 	CameraFx.setAiming(false)
 
 	local playerGui = player:WaitForChild("PlayerGui")
+	local weaponGui = Instance.new("ScreenGui")
+	weaponGui.Name = "WeaponSelect"
+	weaponGui.ResetOnSpawn = false
+	weaponGui.IgnoreGuiInset = true
+	weaponGui.Parent = playerGui
+
 	local weaponLabel = Instance.new("TextLabel")
 	weaponLabel.Name = "WeaponName"
 	weaponLabel.AnchorPoint = Vector2.new(0.5, 1)
@@ -120,7 +126,7 @@ function Viewmodel.start(): Handle
 	weaponLabel.TextSize = 14
 	weaponLabel.TextColor3 = Color3.fromRGB(225, 230, 238)
 	weaponLabel.Text = "HONEY BADGER"
-	weaponLabel.Parent = playerGui
+	weaponLabel.Parent = weaponGui
 
 	local function equipWeapon(assetName: string)
 		local nextBuilt = HeldWeapon.build(assetName)
@@ -146,7 +152,7 @@ function Viewmodel.start(): Handle
 	weaponBar.Position = UDim2.new(0.5, 0, 1, -44)
 	weaponBar.Size = UDim2.fromOffset(760, 30)
 	weaponBar.BackgroundTransparency = 1
-	weaponBar.Parent = playerGui
+	weaponBar.Parent = weaponGui
 
 	local weaponLayout = Instance.new("UIListLayout")
 	weaponLayout.FillDirection = Enum.FillDirection.Horizontal
