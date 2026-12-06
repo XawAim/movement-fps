@@ -20,6 +20,7 @@
 | `MovementSnapshot` | движение (P1) | бой (P2), UI (P1), валидация (P1) |
 | `MovementCorrection` | валидация движения (P1) | клиентский Controller (P1) |
 | `FireRequest` / `ShotResult` | клиент/сервер боя (P2) | UI (P1), телеметрия (P2) |
+| `AmmoState` / `ReloadRequest` | сервер/клиент боя (P2) | UI (P1), бой (P2) |
 | `DamageEvent` | бой (P2) | здоровье, UI, статистика (P1) |
 | `WeaponDefinition` | бой (P2) | прогрессия (P1), UI (P1) |
 | `MapMetadata` | карты (P2) | режимы (P2), спавны (P2) |
@@ -32,6 +33,8 @@
 - [MovementSnapshot](movement-snapshot.md)
 - [MovementCorrection](movement-correction.md)
 - [FireRequest](fire-request.md)
+- [AmmoState](ammo-state.md)
+- [ReloadRequest](reload-request.md)
 - [ShotResult](shot-result.md)
 - [DamageEvent](damage-event.md)
 - [WeaponDefinition](weapon-definition.md)

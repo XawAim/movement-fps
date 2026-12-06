@@ -79,6 +79,24 @@ return function(Framework)
 		Framework.truthy(Contracts.DamageEvent.validate(payload))
 	end)
 
+	Framework.test("ammo state validates and rejects negative magazine", function()
+		local payload = {
+			version = Contracts.VERSION,
+			weaponId = "honey_badger",
+			magazine = 30,
+			reserve = 120,
+			reloading = false,
+		}
+		Framework.truthy(Contracts.AmmoState.validate(payload))
+		payload.magazine = -1
+		Framework.falsy(Contracts.AmmoState.validate(payload))
+	end)
+
+	Framework.test("reload request requires weapon id", function()
+		Framework.falsy(Contracts.ReloadRequest.validate({ version = Contracts.VERSION }))
+		Framework.truthy(Contracts.ReloadRequest.validate({ version = Contracts.VERSION, weaponId = "honey_badger" }))
+	end)
+
 	Framework.test("weapon definition rejects negative rpm", function()
 		local payload = {
 			version = Contracts.VERSION,

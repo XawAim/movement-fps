@@ -243,9 +243,11 @@ function FovChanger.start()
 
 	-- Курсор может сброситься после респавна, выхода из меню Roblox или
 	-- смены фокуса окна. Держим его залоченным, пока не открыта FOV-панель
-	-- и не введён текст. Это же лечит macOS shake-to-find.
-	RunService.RenderStepped:Connect(function()
-		local showCursor = gui.Enabled or UserInputService:GetFocusedTextBox() ~= nil
+	-- и не введён текст. Last priority — чтобы перебить камеру и CoreGui.
+	local textFocused = false
+
+	local function refreshCursor()
+		local showCursor = gui.Enabled or textFocused
 		local wantedBehavior = if showCursor then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
 		if UserInputService.MouseIconEnabled ~= showCursor then
 			UserInputService.MouseIconEnabled = showCursor
@@ -253,7 +255,25 @@ function FovChanger.start()
 		if UserInputService.MouseBehavior ~= wantedBehavior then
 			UserInputService.MouseBehavior = wantedBehavior
 		end
+	end
+
+	UserInputService.TextBoxFocused:Connect(function()
+		textFocused = true
+		refreshCursor()
 	end)
+	UserInputService.TextBoxFocusReleased:Connect(function()
+		textFocused = false
+		refreshCursor()
+	end)
+	UserInputService.WindowFocused:Connect(function()
+		refreshCursor()
+	end)
+	player.CharacterAdded:Connect(function()
+		refreshCursor()
+	end)
+
+	RunService:BindToRenderStep("CursorLock", Enum.RenderPriority.Last.Value, refreshCursor)
+	refreshCursor()
 end
 
 return FovChanger

@@ -36,6 +36,20 @@ RemoteSchema.Definitions = {
 		burst = 30,
 		validate = Contracts.FireRequest.validate,
 	},
+	AmmoState = {
+		name = "AmmoState",
+		reliable = true,
+		ratePerSecond = 20,
+		burst = 30,
+		validate = Contracts.AmmoState.validate,
+	},
+	ReloadRequest = {
+		name = "ReloadRequest",
+		reliable = true,
+		ratePerSecond = 5,
+		burst = 5,
+		validate = Contracts.ReloadRequest.validate,
+	},
 	ShotResult = {
 		name = "ShotResult",
 		reliable = true,

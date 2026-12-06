@@ -186,6 +186,99 @@ function WeaponController.start()
 
 	local fireRemote = Remotes.get("FireRequest") :: any
 	local resultRemote = Remotes.get("ShotResult") :: any
+	local ammoStateRemote = Remotes.get("AmmoState") :: any
+	local reloadRemote = Remotes.get("ReloadRequest") :: any
+
+	local ammo = {
+		magazine = weapon.magazine,
+		reserve = weapon.reserve,
+		reloading = false,
+	}
+	local lastReloadRequest = 0
+
+	local ammoPanel = Instance.new("Frame")
+	ammoPanel.Name = "Ammo"
+	ammoPanel.AnchorPoint = Vector2.new(1, 1)
+	ammoPanel.Position = UDim2.new(1, -24, 1, -24)
+	ammoPanel.Size = UDim2.fromOffset(176, 64)
+	ammoPanel.BackgroundColor3 = Color3.fromRGB(12, 13, 17)
+	ammoPanel.BackgroundTransparency = 0.25
+	ammoPanel.BorderSizePixel = 0
+	ammoPanel.Parent = gui
+
+	local ammoCorner = Instance.new("UICorner")
+	ammoCorner.CornerRadius = UDim.new(0, 8)
+	ammoCorner.Parent = ammoPanel
+
+	local magazineLabel = Instance.new("TextLabel")
+	magazineLabel.Position = UDim2.fromOffset(12, 2)
+	magazineLabel.Size = UDim2.fromOffset(92, 38)
+	magazineLabel.BackgroundTransparency = 1
+	magazineLabel.Font = Enum.Font.Code
+	magazineLabel.TextSize = 30
+	magazineLabel.TextXAlignment = Enum.TextXAlignment.Left
+	magazineLabel.TextColor3 = Color3.fromRGB(240, 244, 250)
+	magazineLabel.Text = tostring(ammo.magazine)
+	magazineLabel.Parent = ammoPanel
+
+	local reserveLabel = Instance.new("TextLabel")
+	reserveLabel.Position = UDim2.fromOffset(96, 16)
+	reserveLabel.Size = UDim2.fromOffset(68, 24)
+	reserveLabel.BackgroundTransparency = 1
+	reserveLabel.Font = Enum.Font.Code
+	reserveLabel.TextSize = 14
+	reserveLabel.TextXAlignment = Enum.TextXAlignment.Left
+	reserveLabel.TextColor3 = Color3.fromRGB(150, 154, 164)
+	reserveLabel.Text = "/ " .. tostring(ammo.reserve)
+	reserveLabel.Parent = ammoPanel
+
+	local reloadLabel = Instance.new("TextLabel")
+	reloadLabel.Position = UDim2.fromOffset(12, 40)
+	reloadLabel.Size = UDim2.fromOffset(150, 18)
+	reloadLabel.BackgroundTransparency = 1
+	reloadLabel.Font = Enum.Font.GothamBold
+	reloadLabel.TextSize = 11
+	reloadLabel.TextXAlignment = Enum.TextXAlignment.Left
+	reloadLabel.TextColor3 = Color3.fromRGB(226, 98, 46)
+	reloadLabel.Text = "RELOADING"
+	reloadLabel.Visible = false
+	reloadLabel.Parent = ammoPanel
+
+	local function renderAmmo()
+		magazineLabel.Text = tostring(ammo.magazine)
+		reserveLabel.Text = "/ " .. tostring(ammo.reserve)
+		magazineLabel.TextColor3 = if ammo.magazine <= 0
+			then Color3.fromRGB(255, 92, 74)
+			else Color3.fromRGB(240, 244, 250)
+		reloadLabel.Visible = ammo.reloading
+	end
+
+	local function requestReload()
+		if ammo.reloading or ammo.magazine >= weapon.magazine or ammo.reserve <= 0 then
+			return
+		end
+		local now = os.clock()
+		if now - lastReloadRequest < 0.25 then
+			return
+		end
+		lastReloadRequest = now
+		reloadRemote:FireServer({
+			version = Contracts.VERSION,
+			weaponId = WEAPON_ID,
+		})
+	end
+
+	ammoStateRemote.OnClientEvent:Connect(function(payload: any)
+		if type(payload) ~= "table" or payload.weaponId ~= WEAPON_ID then
+			return
+		end
+		ammo.magazine = math.max(0, math.floor(tonumber(payload.magazine) or 0))
+		ammo.reserve = math.max(0, math.floor(tonumber(payload.reserve) or 0))
+		ammo.reloading = payload.reloading == true
+		renderAmmo()
+	end)
+
+	renderAmmo()
 
 	local hitToken = 0
 	local shotSound = Instance.new("Sound")
@@ -356,6 +449,14 @@ function WeaponController.start()
 			return
 		end
 
+		if ammo.reloading then
+			return
+		end
+		if ammo.magazine <= 0 then
+			requestReload()
+			return
+		end
+
 		sequence += 1
 		local origin = camera.CFrame.Position
 		local direction = camera.CFrame.LookVector
@@ -370,6 +471,12 @@ function WeaponController.start()
 			crouching = Controller.isCrouching(),
 			prone = Controller.isProne(),
 		})
+
+		ammo.magazine = math.max(0, ammo.magazine - 1)
+		renderAmmo()
+		if ammo.magazine <= 0 then
+			requestReload()
+		end
 
 		-- Отдача и визуальный фидбек сразу, не ждём сервер.
 		-- В ADS — читаемый паттерн, от бедра — только тряска без подрыва.
@@ -430,6 +537,10 @@ function WeaponController.start()
 		firing = false
 		shotIndex = 0
 		lastShotAt = 0
+		ammo.magazine = weapon.magazine
+		ammo.reserve = weapon.reserve
+		ammo.reloading = false
+		renderAmmo()
 		Controller.setAiming(false)
 		crosshair.setVisible(true)
 	end)
@@ -454,6 +565,8 @@ function WeaponController.start()
 			accumulator = 60 / weapon.rpm
 		elseif input.KeyCode == Enum.KeyCode.F7 then
 			clearPatternMarks()
+		elseif input.KeyCode == Enum.KeyCode.R then
+			requestReload()
 		end
 	end)
 
