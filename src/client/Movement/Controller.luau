@@ -71,6 +71,7 @@ local pendingDive = false
 local pendingProne = false
 local pendingTac = false
 local aiming = false
+local reloading = false
 
 local function yawOf(cframe: CFrame): number
 	local look = cframe.LookVector
@@ -336,7 +337,7 @@ local function step(dt: number)
 			local moveInput: Motor.Input = {
 				direction = direction,
 				localMove = localMove,
-				sprint = Input.isSprinting(),
+				sprint = Input.isSprinting() and not reloading,
 				sprintForward = sprintForward,
 				tacSprint = pendingTac,
 				autoTacSprint = Input.isAutoTacSprint(),
@@ -430,7 +431,11 @@ local function step(dt: number)
 	end
 
 	if not mantling and not wasDiving and grounded and not wasGrounded and vertical < -20 then
-		CameraFx.impulse(math.clamp(-vertical * Tuning.LandingKickScale, 0, Tuning.LandingKickMax))
+		local landingImpulse = math.clamp(-vertical * Tuning.LandingKickScale, 0, Tuning.LandingKickMax)
+		if CameraFx.getAimBlend() > 0.5 then
+			landingImpulse *= 0.6
+		end
+		CameraFx.impulse(landingImpulse)
 		if -vertical >= Tuning.HardLandingSpeed then
 			Controller.applyHardLanding()
 		end
@@ -696,7 +701,24 @@ function Controller.cycleCamo(): string?
 end
 
 function Controller.isSprinting(): boolean
+	if reloading then
+		return false
+	end
 	return Input.isSprinting() or state.tacSprintTime > 0
+end
+
+function Controller.setReloading(value: boolean)
+	reloading = value
+	if value then
+		Input.suppressSprint()
+		pendingTac = false
+		state.tacSprintTime = 0
+	else
+		Input.restoreSprint()
+	end
+	if viewmodel then
+		viewmodel.setReloading(value)
+	end
 end
 
 function Controller.suppressSprint()

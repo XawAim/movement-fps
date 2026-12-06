@@ -267,16 +267,6 @@ function WeaponController.start()
 		reloadLabel.Visible = ammo.reloading
 	end
 
-	local function cancelReload()
-		if not ammo.reloading then
-			return
-		end
-		ammo.reloading = false
-		reloadToken += 1
-		Controller.stopAction()
-		renderAmmo()
-	end
-
 	local function requestReload()
 		if
 			ammo.reloading
@@ -292,6 +282,7 @@ function WeaponController.start()
 		ammo.reloading = true
 		reloadToken += 1
 		local token = reloadToken
+		Controller.setReloading(true)
 		renderAmmo()
 		Controller.playReloadAnimation(reloadDuration)
 		if reloadSound.SoundId ~= "" then
@@ -308,6 +299,7 @@ function WeaponController.start()
 			ammo.magazine += taken
 			ammo.reserve -= taken
 			ammo.reloading = false
+			Controller.setReloading(false)
 			Controller.stopAction()
 			if reloadFinishSound.SoundId ~= "" then
 				reloadFinishSound:Play()
@@ -620,6 +612,7 @@ function WeaponController.start()
 		ammo.magazine = weapon.magazine
 		ammo.reserve = weapon.reserve
 		ammo.reloading = false
+		Controller.setReloading(false)
 		Controller.stopAction()
 		renderAmmo()
 		Controller.setAiming(false)
@@ -633,11 +626,12 @@ function WeaponController.start()
 		-- RMB обрабатываем до gameProcessed: прицеливание не должно
 		-- зависеть от того, что Roblox посчитал клик обработанным.
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			local sprintingNow = Controller.isSprinting()
 			aiming = true
 			adsFromSlide = Controller.isSliding() or Controller.isDiving()
-			-- Если зум начат в слайде/дайве, после выхода из него
-			-- спринт возвращаем сразу, даже если действие уже кончилось.
-			sprintRestoreOnUnzoom = adsFromSlide
+			-- Вход в ADS из спринта разрешён: спринт сбрасывается в ран
+			-- и возвращается только после выхода из зума.
+			sprintRestoreOnUnzoom = adsFromSlide or (sprintingNow and not adsFromSlide)
 			Controller.setAiming(true)
 			crosshair.setVisible(false)
 			return
@@ -691,21 +685,17 @@ function WeaponController.start()
 		end
 		local sprinting = Controller.isSprinting()
 		if aiming and sprinting and not slidingOrDiving then
-			-- Спринт сбивает прицел, но не во время уже начатого слайда/дайва:
-			-- там Shift ещё зажат, хотя действие уже не спринт.
-			aiming = false
-			adsFromSlide = false
-			sprintRestoreOnUnzoom = false
-			Controller.setAiming(false)
-			crosshair.setVisible(true)
+			-- В спринте можно войти в ADS: спринт сбрасывается в ран,
+			-- прицел остаётся до отпускания RMB.
+			Controller.suppressSprint()
+			wasSprinting = false
+			sprintRestoreOnUnzoom = true
+			sprinting = false
 		end
 		if wasSprinting and not sprinting then
 			sprintBlockUntil = os.clock() + weapon.sprintToFireTime
 		end
 		wasSprinting = sprinting
-		if ammo.reloading and (Controller.isSprinting() or Controller.isSliding()) then
-			cancelReload()
-		end
 		if
 			ammo.magazine <= 0
 			and not ammo.reloading

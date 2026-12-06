@@ -39,6 +39,7 @@ export type Handle = {
 	setVisible: (visible: boolean) -> (),
 	setAiming: (value: boolean) -> (),
 	setAdsTime: (seconds: number) -> (),
+	setReloading: (value: boolean) -> (),
 	getMuzzle: () -> BasePart,
 	kick: (amount: number) -> (),
 	shake: (pitch: number, yaw: number, back: number) -> (),
@@ -88,6 +89,7 @@ function Viewmodel.start(): Handle
 			setVisible = function() end,
 			setAiming = function(_value: boolean) end,
 			setAdsTime = function(_seconds: number) end,
+			setReloading = function(_value: boolean) end,
 			getMuzzle = function(): BasePart
 				return placeholder
 			end,
@@ -209,6 +211,7 @@ function Viewmodel.start(): Handle
 	-- Простое оружие-действие: перезарядка и осмотр.
 	local actionKind: string? = nil
 	local aimBlend = 0
+	local reloading = false
 	local actionTime = 0
 	local actionSpeed = 1
 
@@ -317,6 +320,9 @@ function Viewmodel.start(): Handle
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.F then
+			if reloading then
+				return
+			end
 			startAction("inspect")
 		end
 	end)
@@ -434,6 +440,9 @@ function Viewmodel.start(): Handle
 
 			local bobX = math.cos(phase) * 0.007 * speedFactor
 			local bobY = math.sin(phase * 2) * 0.004 * speedFactor
+			local walkFactor = if state.grounded and not state.sliding and not state.diving then speedFactor else 0
+			local walkSway = math.sin(phase) * Tuning.ViewmodelWalkSwayRoll * walkFactor
+			local walkShift = math.sin(phase) * Tuning.ViewmodelWalkSwayPosition * walkFactor
 			local airTilt = math.clamp(-state.verticalVelocity * 0.0018, -0.09, 0.09)
 			lateralSmooth += (state.lateral - lateralSmooth) * (1 - math.exp(-Tuning.ViewmodelStrafeLerp * dt))
 			local lateralLean = -lateralSmooth * Tuning.ViewmodelStrafeRoll
@@ -525,11 +534,11 @@ function Viewmodel.start(): Handle
 			local pose = configPose()
 				* sway
 				* CFrame.new(
-					bobX * bobScale + lateralSmooth * Tuning.ViewmodelStrafePosition * moveScale,
-					bobY * bobScale + landDip,
+					bobX * bobScale + walkShift * moveScale + lateralSmooth * Tuning.ViewmodelStrafePosition * moveScale,
+					bobY * bobScale + landDip * (1 - aimBlend * 0.45),
 					0
 				)
-				* CFrame.Angles(airTilt * tiltScale, 0, lateralLean * tiltScale)
+				* CFrame.Angles(airTilt * tiltScale, 0, (lateralLean + walkSway) * tiltScale)
 				* kickPose
 			pose = pose * CFrame.new():Lerp(slidePose, slideBlend * moveScale)
 			pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend * moveScale)
@@ -563,6 +572,9 @@ function Viewmodel.start(): Handle
 		end,
 		setAiming = setAiming,
 		setAdsTime = setAdsTime,
+		setReloading = function(value: boolean)
+			reloading = value
+		end,
 		getMuzzle = function(): BasePart
 			return muzzle
 		end,
