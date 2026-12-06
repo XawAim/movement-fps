@@ -15,10 +15,10 @@ export type Feel = {
 
 local Feel: { [string]: Feel } = {
 	honey_badger = {
-		recoilPitch = math.rad(0.75),
-		recoilYaw = math.rad(0.22),
-		recoilRecovery = 9,
-		viewmodelKick = 0.05,
+		recoilPitch = math.rad(0.35),
+		recoilYaw = math.rad(0.1),
+		recoilRecovery = 12,
+		viewmodelKick = 0.03,
 		bloomPerShot = math.rad(0.28),
 		maxBloom = math.rad(2),
 		bloomReset = 0.3,

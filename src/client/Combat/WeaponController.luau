@@ -33,7 +33,7 @@ local function makeCrosshair(parent: Instance)
 	center.Name = "Crosshair"
 	center.AnchorPoint = Vector2.new(0.5, 0.5)
 	center.Position = UDim2.fromScale(0.5, 0.5)
-	center.Size = UDim2.fromOffset(18, 18)
+	center.Size = UDim2.fromOffset(1, 1)
 	center.BackgroundTransparency = 1
 	center.Parent = parent
 
@@ -45,21 +45,42 @@ local function makeCrosshair(parent: Instance)
 	dot.BorderSizePixel = 0
 	dot.Parent = center
 
-	for _, offset in { Vector2.new(0, -7), Vector2.new(0, 7), Vector2.new(-7, 0), Vector2.new(7, 0) } do
-		local line = Instance.new("Frame")
-		line.AnchorPoint = Vector2.new(0.5, 0.5)
-		line.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
-		line.Size = if offset.X == 0 then UDim2.fromOffset(2, 5) else UDim2.fromOffset(5, 2)
-		line.BackgroundColor3 = Color3.fromRGB(240, 244, 250)
-		line.BackgroundTransparency = 0.2
-		line.BorderSizePixel = 0
-		line.Parent = center
+	local lines: { { frame: Frame, direction: Vector2 } } = {}
+	local crosshair = {
+		gap = 8,
+		baseGap = 8,
+		maxGap = 24,
+	}
+
+	local function apply()
+		for _, entry in lines do
+			entry.frame.Position =
+				UDim2.new(0.5, entry.direction.X * crosshair.gap, 0.5, entry.direction.Y * crosshair.gap)
+		end
 	end
 
-	local scale = Instance.new("UIScale")
-	scale.Scale = 1
-	scale.Parent = center
-	return scale
+	for _, direction in { Vector2.new(0, -1), Vector2.new(0, 1), Vector2.new(-1, 0), Vector2.new(1, 0) } do
+		local line = Instance.new("Frame")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Size = if direction.X == 0 then UDim2.fromOffset(2, 6) else UDim2.fromOffset(6, 2)
+		line.BackgroundColor3 = Color3.fromRGB(240, 244, 250)
+		line.BackgroundTransparency = 0.15
+		line.BorderSizePixel = 0
+		line.Parent = center
+		table.insert(lines, { frame = line, direction = direction })
+	end
+
+	return {
+		kick = function(amount: number)
+			crosshair.gap = math.min(crosshair.maxGap, crosshair.gap + amount)
+			apply()
+		end,
+		update = function(dt: number)
+			crosshair.gap = math.max(crosshair.baseGap, crosshair.gap - 30 * dt)
+			apply()
+		end,
+		apply = apply,
+	}
 end
 
 function WeaponController.start()
@@ -84,7 +105,7 @@ function WeaponController.start()
 	gui.IgnoreGuiInset = true
 	gui.Parent = playerGui
 
-	local crosshairScale = makeCrosshair(gui)
+	local crosshair = makeCrosshair(gui)
 
 	local hitmarker = Instance.new("Frame")
 	hitmarker.Name = "Hitmarker"
@@ -148,18 +169,41 @@ function WeaponController.start()
 		flash.CastShadow = false
 		flash.Material = Enum.Material.Neon
 		flash.Color = Color3.fromRGB(255, 190, 90)
-		flash.Transparency = 0.15
-		flash.Size = Vector3.new(0.14, 0.14, 0.14)
+		flash.Transparency = 0
+		flash.Shape = Enum.PartType.Ball
+		flash.Size = Vector3.new(0.35, 0.35, 0.35)
 		flash.CFrame = CFrame.new(muzzle.Position)
 		flash.Parent = Workspace
 
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 180, 80)
-		light.Brightness = 5
-		light.Range = 10
+		light.Brightness = 8
+		light.Range = 14
 		light.Parent = flash
 
-		Debris:AddItem(flash, 0.05)
+		-- Плоская вспышка поверх геометрии: 3D-шарик у самого дула
+		-- легко теряется за оружием.
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "MuzzleFlashGui"
+		billboard.Size = UDim2.fromOffset(80, 80)
+		billboard.AlwaysOnTop = true
+		billboard.LightInfluence = 0
+		billboard.Adornee = muzzle
+		billboard.Parent = muzzle
+
+		local glow = Instance.new("Frame")
+		glow.Size = UDim2.fromScale(1, 1)
+		glow.BackgroundColor3 = Color3.fromRGB(255, 205, 120)
+		glow.BackgroundTransparency = 0.05
+		glow.BorderSizePixel = 0
+		glow.Parent = billboard
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = glow
+
+		Debris:AddItem(billboard, 0.07)
+		Debris:AddItem(flash, 0.07)
 	end
 
 	local function showImpact(point: Vector3, headshot: boolean)
@@ -172,8 +216,8 @@ function WeaponController.start()
 		impact.CastShadow = false
 		impact.Material = Enum.Material.Neon
 		impact.Color = if headshot then Color3.fromRGB(255, 80, 60) else Color3.fromRGB(255, 170, 80)
-		impact.Transparency = 0.2
-		impact.Size = Vector3.new(0.12, 0.12, 0.12)
+		impact.Transparency = 0.1
+		impact.Size = Vector3.new(0.2, 0.2, 0.2)
 		impact.CFrame = CFrame.new(point)
 		impact.Parent = Workspace
 
@@ -183,7 +227,7 @@ function WeaponController.start()
 		light.Range = 6
 		light.Parent = impact
 
-		Debris:AddItem(impact, 0.08)
+		Debris:AddItem(impact, 0.1)
 	end
 
 	local function showHitmarker(headshot: boolean)
@@ -249,8 +293,7 @@ function WeaponController.start()
 		CameraFx.addRecoil(feel.recoilPitch, (math.random() * 2 - 1) * feel.recoilYaw, feel.recoilRecovery)
 		Controller.kickViewmodel(feel.viewmodelKick)
 		showMuzzleFlash()
-		crosshairScale.Scale = 1.22
-		TweenService:Create(crosshairScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
+		crosshair:kick(4)
 		if shotSound.SoundId ~= "" then
 			shotSound:Play()
 		end
@@ -273,6 +316,7 @@ function WeaponController.start()
 	end)
 
 	RunService.Heartbeat:Connect(function(dt: number)
+		crosshair:update(dt)
 		if not firing then
 			return
 		end
