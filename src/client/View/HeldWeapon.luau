@@ -173,15 +173,6 @@ function HeldWeapon.build(assetName: string?): Built?
 		if descendant:IsA("BasePart") then
 			preparePart(descendant)
 		end
-		if descendant:IsA("MeshPart") and descendant.TextureContent ~= "" then
-			-- Импортёр ARX положил альбедо в TextureContent, но не создал
-			-- SurfaceAppearance. Дублируем в ColorMap, иначе MeshPart
-			-- рисуется дефолтным серым материалом.
-			local surface = Instance.new("SurfaceAppearance")
-			surface.Name = "SurfaceAppearance"
-			surface.ColorMap = descendant.TextureContent
-			surface.Parent = descendant
-		end
 	end
 
 	local _, size = model:GetBoundingBox()
