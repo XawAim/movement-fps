@@ -603,6 +603,13 @@ function Controller.kickViewmodel(amount: number)
 	end
 end
 
+function Controller.shakeViewmodel(pitch: number, yaw: number, back: number)
+	local current = viewmodel
+	if current then
+		current.shake(pitch, yaw, back)
+	end
+end
+
 function Controller.getMuzzle(): BasePart?
 	local current = viewmodel
 	if current then

@@ -386,19 +386,19 @@ function WeaponController.start()
 				math.rad(step.yawDeg) * feel.adsRecoilMultiplier,
 				feel.recoilRecovery
 			)
-			CameraFx.addShake(
+			Controller.shakeViewmodel(
 				math.rad((math.random() * 2 - 1) * feel.adsShakePitchDeg),
 				math.rad((math.random() * 2 - 1) * feel.adsShakeYawDeg),
-				feel.shakeRecovery
+				feel.shakeBack
 			)
 			Controller.kickViewmodel(feel.viewmodelKick * 0.4)
 		else
 			shotIndex = 0
 			lastShotAt = now
-			CameraFx.addShake(
+			Controller.shakeViewmodel(
 				math.rad((math.random() * 2 - 1) * feel.hipShakePitchDeg),
 				math.rad((math.random() * 2 - 1) * feel.hipShakeYawDeg),
-				feel.shakeRecovery
+				feel.shakeBack
 			)
 		end
 		showMuzzleFlash()
@@ -418,16 +418,23 @@ function WeaponController.start()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		if gameProcessed or UserInputService:GetFocusedTextBox() then
+		if UserInputService:GetFocusedTextBox() then
+			return
+		end
+		-- RMB обрабатываем до gameProcessed: прицеливание не должно
+		-- зависеть от того, что Roblox посчитал клик обработанным.
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			aiming = true
+			Controller.setAiming(true)
+			crosshair.setVisible(false)
+			return
+		end
+		if gameProcessed then
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			firing = true
 			accumulator = 60 / weapon.rpm
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-			aiming = true
-			Controller.setAiming(true)
-			crosshair.setVisible(false)
 		elseif input.KeyCode == Enum.KeyCode.F7 then
 			clearPatternMarks()
 		end

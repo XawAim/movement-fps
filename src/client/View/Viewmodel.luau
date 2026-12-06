@@ -37,6 +37,7 @@ export type Handle = {
 	setAiming: (value: boolean) -> (),
 	getMuzzle: () -> BasePart,
 	kick: (amount: number) -> (),
+	shake: (pitch: number, yaw: number, back: number) -> (),
 }
 
 local Viewmodel = {}
@@ -61,6 +62,7 @@ function Viewmodel.start(): Handle
 				return placeholder
 			end,
 			kick = function(_amount: number) end,
+			shake = function(_pitch: number, _yaw: number, _back: number) end,
 		}
 	end
 
@@ -105,6 +107,9 @@ function Viewmodel.start(): Handle
 	local phase = 0
 	local landDip = 0
 	local kick = 0
+	local shakePitch = 0
+	local shakeYaw = 0
+	local shakeBack = 0
 	local slideBlend = 0
 	local sprintBlend = 0
 	local tacSprintBlend = 0
@@ -308,6 +313,10 @@ function Viewmodel.start(): Handle
 			wasGrounded = state.grounded
 			landDip += (0 - landDip) * (1 - math.exp(-14 * dt))
 			kick += (0 - kick) * (1 - math.exp(-16 * dt))
+			local shakeDecay = math.exp(-22 * dt)
+			shakePitch *= shakeDecay
+			shakeYaw *= shakeDecay
+			shakeBack *= shakeDecay
 
 			-- Покачивание при беге.
 			local speedFactor = math.clamp(state.speed / Tuning.SprintSpeed, 0, 1.25)
@@ -369,7 +378,7 @@ function Viewmodel.start(): Handle
 			local adsSway =
 				CFrame.new(math.sin(phase * 0.5) * 0.0022 * speedFactor, math.cos(phase) * 0.0016 * speedFactor, 0)
 
-			local kickPose = CFrame.new(0, 0, kick) * CFrame.Angles(-kick * 1.2, 0, 0)
+			local kickPose = CFrame.new(0, 0, kick + shakeBack) * CFrame.Angles(-kick * 1.2 + shakePitch, shakeYaw, 0)
 			local pose = configPose()
 				* sway
 				* CFrame.new(bobX * bobScale + state.lateral * 0.008 * moveScale, bobY * bobScale + landDip, 0)
@@ -411,6 +420,11 @@ function Viewmodel.start(): Handle
 		end,
 		kick = function(amount: number)
 			kick = math.clamp(kick + amount, 0, 0.14)
+		end,
+		shake = function(pitch: number, yaw: number, back: number)
+			shakePitch = math.clamp(shakePitch + pitch, -0.09, 0.09)
+			shakeYaw = math.clamp(shakeYaw + yaw, -0.09, 0.09)
+			shakeBack = math.clamp(shakeBack + back, -0.03, 0.05)
 		end,
 	}
 end
