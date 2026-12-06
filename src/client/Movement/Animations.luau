@@ -88,6 +88,47 @@ function Animations.new(character: Model, humanoid: Humanoid): Handle
 		)
 	end
 
+	-- R6-прыжок не должен проигрывать стандартный Roblox jump/fall.
+	-- Для R6 делаем свою короткую позу через Motor6D.Transform.
+	local r6Joints: { [string]: Motor6D } = {}
+	local torso = character:FindFirstChild("Torso")
+	if torso and torso:IsA("BasePart") then
+		for _, joint in torso:GetChildren() do
+			if joint:IsA("Motor6D") then
+				r6Joints[joint.Name] = joint
+			end
+		end
+	end
+	local hasR6Pose = r6Joints["Neck"] ~= nil and r6Joints["Left Shoulder"] ~= nil and r6Joints["Right Shoulder"] ~= nil
+	local airPose = false
+
+	local function resetAirPose()
+		if not airPose then
+			return
+		end
+		airPose = false
+		for _, joint in r6Joints do
+			joint.Transform = CFrame.identity
+		end
+	end
+
+	local function applyAirPose(info: Info)
+		airPose = true
+		local jumping = info.verticalVelocity > 1
+		local armLift = if jumping then math.rad(58) else math.rad(32)
+		local armPitch = if jumping then math.rad(-18) else math.rad(8)
+		local legTuck = if jumping then math.rad(24) else math.rad(6)
+		r6Joints["Neck"].Transform = CFrame.Angles(math.rad(-8), 0, 0)
+		r6Joints["Left Shoulder"].Transform = CFrame.Angles(armPitch, 0, armLift)
+		r6Joints["Right Shoulder"].Transform = CFrame.Angles(armPitch, 0, -armLift)
+		if r6Joints["Left Hip"] then
+			r6Joints["Left Hip"].Transform = CFrame.Angles(legTuck, 0, math.rad(5))
+		end
+		if r6Joints["Right Hip"] then
+			r6Joints["Right Hip"].Transform = CFrame.Angles(legTuck, 0, math.rad(-5))
+		end
+	end
+
 	local current: string? = nil
 
 	local function pick(info: Info): string
@@ -115,6 +156,19 @@ function Animations.new(character: Model, humanoid: Humanoid): Handle
 	end
 
 	local function update(info: Info)
+		if not info.grounded and hasR6Pose then
+			if current then
+				local previous = tracks[current]
+				if previous then
+					previous:Stop(FADE)
+				end
+				current = nil
+			end
+			applyAirPose(info)
+			return
+		end
+		resetAirPose()
+
 		local key = pick(info)
 
 		if key ~= current then
