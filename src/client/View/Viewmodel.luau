@@ -150,8 +150,8 @@ function Viewmodel.start(): Handle
 		frontLocal = model:GetPivot():ToObjectSpace(built.frontSight.CFrame)
 	end
 
-	-- Временные R6-руки из цветов аватара. Это не финальный арт,
-	-- но оружие перестаёт висеть в воздухе.
+	-- Временные R6-руки. Если персонаж R6 — клонируем его настоящие руки
+	-- с цветами/материалами аватара; для R15 собираем R6-блоки из BodyColors.
 	local function avatarArmColor(property: string): Color3
 		local character = Players.LocalPlayer.Character
 		local bodyColors = character and character:FindFirstChildOfClass("BodyColors")
@@ -164,18 +164,27 @@ function Viewmodel.start(): Handle
 		return Color3.fromRGB(255, 216, 0)
 	end
 
-	local function makeArm(name: string, position: Vector3, color: Color3)
-		local arm = Instance.new("Part")
+	local function makeArm(name: string, partName: string, position: Vector3, fallbackColor: Color3)
+		local character = Players.LocalPlayer.Character
+		local source = character and character:FindFirstChild(partName)
+		local arm: BasePart
+		if source and source:IsA("BasePart") then
+			arm = source:Clone()
+			arm.Size = source.Size * 0.72
+		else
+			local block = Instance.new("Part")
+			block.Size = Vector3.new(0.72, 1.44, 0.72)
+			block.Color = fallbackColor
+			arm = block
+		end
 		arm.Name = name
-		arm.Size = Vector3.new(1, 2, 1)
-		arm.CFrame = CFrame.new(position) * CFrame.Angles(math.rad(-18), 0, 0)
+		arm.CFrame = CFrame.new(position) * CFrame.Angles(math.rad(-24), 0, 0)
 		arm.Anchored = true
 		arm.CanCollide = false
 		arm.CanQuery = false
 		arm.CanTouch = false
 		arm.CastShadow = false
 		arm.Material = Enum.Material.SmoothPlastic
-		arm.Color = color
 		arm.Parent = model
 		return arm
 	end
@@ -183,10 +192,11 @@ function Viewmodel.start(): Handle
 	if aimLocal then
 		local rear = aimLocal.Position
 		local muzzleLocal = model:GetPivot():ToObjectSpace(built.muzzle.CFrame).Position
-		local leftPos = rear:Lerp(muzzleLocal, 0.58) + Vector3.new(-0.28, -0.3, 0)
-		local rightPos = rear + Vector3.new(0.28, -0.34, 0.12)
-		makeArm("ViewmodelLeftArm", leftPos, avatarArmColor("LeftArmColor3"))
-		makeArm("ViewmodelRightArm", rightPos, avatarArmColor("RightArmColor3"))
+		-- Руки уходят ниже и в стороны, чтобы не перекрывать центр экрана.
+		local leftPos = rear:Lerp(muzzleLocal, 0.52) + Vector3.new(-0.42, -0.72, 0)
+		local rightPos = rear + Vector3.new(0.42, -0.72, 0.4)
+		makeArm("ViewmodelLeftArm", "Left Arm", leftPos, avatarArmColor("LeftArmColor3"))
+		makeArm("ViewmodelRightArm", "Right Arm", rightPos, avatarArmColor("RightArmColor3"))
 	end
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
