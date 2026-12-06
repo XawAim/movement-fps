@@ -39,6 +39,33 @@ export type Handle = {
 
 local Viewmodel = {}
 
+local BASE_PROFILE = {
+	Offset = Vector3.new(0.4, -0.34, -1.25),
+	Rotation = Vector3.new(0, math.rad(4), 0),
+	Scale = 0.5,
+	AimOffset = Vector3.new(-0.2, 0.12, 0.14),
+	AimRotation = Vector3.new(0, math.rad(-3), 0),
+}
+
+local WEAPON_PROFILES = {
+	["colt-m4"] = {
+		Offset = Vector3.new(0.27, -0.23, -0.78),
+		Rotation = Vector3.new(0, math.pi, 0),
+		Scale = 0.55,
+		AimOffset = Vector3.new(-0.12, 0.08, 0.12),
+		AimRotation = Vector3.new(0, math.pi, 0),
+	},
+}
+
+local function applyProfile(assetName: string)
+	local profile = WEAPON_PROFILES[assetName] or BASE_PROFILE
+	WeaponViewConfig.Offset = profile.Offset
+	WeaponViewConfig.Rotation = profile.Rotation
+	WeaponViewConfig.Scale = profile.Scale
+	WeaponViewConfig.AimOffset = profile.AimOffset
+	WeaponViewConfig.AimRotation = profile.AimRotation
+end
+
 local function configPose(): CFrame
 	local config = WeaponViewConfig
 	return CFrame.new(config.Offset) * CFrame.Angles(config.Rotation.X, config.Rotation.Y, config.Rotation.Z)
@@ -139,6 +166,7 @@ function Viewmodel.start(): Handle
 		built = nextBuilt
 		model = nextBuilt.model
 		currentScale = 1
+		applyProfile(assetName)
 		weaponLabel.Text = string.upper(string.gsub(assetName, "_", " "))
 		local currentCamera = Workspace.CurrentCamera
 		if currentCamera then
