@@ -364,12 +364,15 @@ function Viewmodel.start(): Handle
 				model.Parent = currentCamera
 			end
 
-			-- Покачивание от мыши.
+			-- Дыхание/свей от мыши. В ADS он почти полностью гасится,
+			-- иначе мушка уезжает с центра, а хитмаркер остаётся в центре.
+			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-adsLerp * dt))
+			local swayScale = 1 - aimBlend
 			local delta = UserInputService:GetMouseDelta()
 			local targetSway = CFrame.Angles(
-				math.clamp(-delta.Y * 0.002, -0.09, 0.09),
-				math.clamp(-delta.X * 0.002, -0.09, 0.09),
-				math.clamp(-delta.X * 0.0014, -0.07, 0.07)
+				math.clamp(-delta.Y * 0.002, -0.09, 0.09) * swayScale,
+				math.clamp(-delta.X * 0.002, -0.09, 0.09) * swayScale,
+				math.clamp(-delta.X * 0.0014, -0.07, 0.07) * swayScale
 			)
 			sway = sway:Lerp(targetSway, 1 - math.exp(-14 * dt))
 
@@ -457,7 +460,6 @@ function Viewmodel.start(): Handle
 				end
 			end
 
-			aimBlend += ((if aiming then 1 else 0) - aimBlend) * (1 - math.exp(-adsLerp * dt))
 			local moveScale = 1 - aimBlend
 			local bobScale = 1 - aimBlend
 			local tiltScale = 1 - aimBlend
