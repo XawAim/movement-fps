@@ -20,3 +20,9 @@
 - `AimPoint` — невидимый маркер в центре заднего прицела для ADS.
 - `MuzzlePoint` — точка среза ствола для вспышки.
 - Источник: Sketchfab, авторская модель; использовать по разрешению автора.
+
+## BerettaARX_UV
+
+- `beretta_arx/BerettaARX_UV.rbxm` — версия с world-space UV для камуфляжей.
+- В каждом MeshPart есть папка `Camos` с `Kintsugi` и `Galaxy`.
+- Основная игра использует её; `BerettaARX.rbxm` оставлен как fallback.

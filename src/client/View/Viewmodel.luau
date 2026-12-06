@@ -76,9 +76,9 @@ function Viewmodel.start(): Handle
 		)
 	end
 
-	local built = HeldWeapon.build("BerettaARX")
+	local built = HeldWeapon.build("BerettaARX_UV")
 	if not built then
-		warn("[Viewmodel] BerettaARX asset not found; weapon viewmodel disabled")
+		warn("[Viewmodel] BerettaARX_UV asset not found; weapon viewmodel disabled")
 		local placeholder = Instance.new("Part")
 		placeholder.Name = "MuzzlePoint"
 		placeholder.Transparency = 1
