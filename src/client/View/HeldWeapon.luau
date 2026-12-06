@@ -172,11 +172,7 @@ function HeldWeapon.build(assetName: string?): Built?
 		model:PivotTo(bboxCF * CFrame.Angles(math.rad(90), 0, 0))
 	end
 
-	-- Импортированные модели часто имеют pivot далеко от геометрии.
-	-- Центрируем bounding box в origin, иначе ствол уезжает за кадр.
-	local centered = model:GetBoundingBox()
-	model:PivotTo(CFrame.new(-centered.Position) * centered.Rotation)
-
+	model:PivotTo(CFrame.new())
 	-- Дефолтный HoneyBadger приходит стволом назад; разворачиваем вокруг
 	-- вертикальной оси, не меняя точку крепления.
 	if template.Name == "HoneyBadger" then
