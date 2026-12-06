@@ -139,6 +139,14 @@ function HeldWeapon.build(assetName: string?): Built?
 	local preserveAttachments = string.find(string.lower(template.Name), "arx", 1, true) ~= nil
 		or string.find(string.lower(template.Name), "beretta", 1, true) ~= nil
 
+	-- Импортированные маркеры ARX приехали отдельными Model с дикими
+	-- координатами и раздували bbox. Их пересоберём по реальным частям.
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Model") and (descendant.Name == "AimPoint" or descendant.Name == "MuzzlePoint") then
+			descendant:Destroy()
+		end
+	end
+
 	local before = 0
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -204,20 +212,62 @@ function HeldWeapon.build(assetName: string?): Built?
 			tostring(finalSize)
 		)
 	)
-	local aimPoint = model:FindFirstChild("AimPoint", true)
-	local aimPart: BasePart? = nil
-	if aimPoint and aimPoint:IsA("BasePart") then
-		aimPart = aimPoint
-		preparePart(aimPart)
-		aimPart.Transparency = 1
+	local function firstPartUnder(containerName: string): BasePart?
+		local container = model:FindFirstChild(containerName, true)
+		if not container then
+			return nil
+		end
+		if container:IsA("BasePart") then
+			return container
+		end
+		for _, descendant in container:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				return descendant
+			end
+		end
+		return nil
 	end
 
-	local muzzlePart = model:FindFirstChild("MuzzlePoint", true)
+	local rearSight = firstPartUnder("RearSight")
+	local aimPart: BasePart? = nil
+	if rearSight then
+		local aimPos = rearSight.Position
+		local marker = Instance.new("Part")
+		marker.Name = "AimPoint"
+		marker.Size = Vector3.new(0.02, 0.02, 0.02)
+		marker.Transparency = 1
+		marker.CFrame = CFrame.new(aimPos)
+		preparePart(marker)
+		marker.Parent = model
+		aimPart = marker
+	end
+
+	local barrelTemplate = model:FindFirstChild("Barrel", true)
 	local muzzle: BasePart
-	if muzzlePart and muzzlePart:IsA("BasePart") then
-		muzzle = muzzlePart
-		preparePart(muzzle)
+	local muzzlePos: Vector3? = nil
+	local reference = if rearSight then rearSight.Position else Vector3.zero
+	if barrelTemplate then
+		for _, part in barrelTemplate:GetDescendants() do
+			if part:IsA("BasePart") then
+				local axis = part.CFrame:VectorToWorldSpace(Vector3.new(0, 0, 1))
+				local half = part.Size.Z * 0.5
+				for _, candidate in { part.Position + axis * half, part.Position - axis * half } do
+					if muzzlePos == nil or (candidate - reference).Magnitude > (muzzlePos - reference).Magnitude then
+						muzzlePos = candidate
+					end
+				end
+			end
+		end
+	end
+
+	if muzzlePos then
+		muzzle = Instance.new("Part")
+		muzzle.Name = "MuzzlePoint"
+		muzzle.Size = Vector3.new(0.02, 0.02, 0.02)
 		muzzle.Transparency = 1
+		muzzle.CFrame = CFrame.new(muzzlePos)
+		preparePart(muzzle)
+		muzzle.Parent = model
 	else
 		muzzle = Instance.new("Part")
 		muzzle.Name = "MuzzlePoint"
