@@ -217,23 +217,21 @@ function Viewmodel.start(): Handle
 		updateArm(entry)
 	end
 
+	local armRear = Vector3.new(0, 0, 0)
+	local armMuzzle = Vector3.new(0, 0, -2)
 	if aimLocal then
-		local rear = aimLocal.Position
-		local muzzleLocal = model:GetPivot():ToObjectSpace(built.muzzle.CFrame).Position
-		-- Правая — на заднюю рукоять, левая — на цевьё.
-		-- Локальный X зеркалится из-за разворота оружия: правая рука
-		-- визуально справа идёт к задней рукояти, левая — к цевью.
-		armBackVector = (rear - muzzleLocal).Unit
-		local rightHand = rear:Lerp(muzzleLocal, 0.14) + Vector3.new(-0.05, -0.5, 0)
-		local leftHand = rear:Lerp(muzzleLocal, 0.56) + Vector3.new(0.05, -0.44, 0)
-		makeArm("ViewmodelLeftArm", "Left Arm", leftHand, Vector3.new(0.42, 0.28, 0), avatarArmColor("LeftArmColor3"))
-		makeArm(
-			"ViewmodelRightArm",
-			"Right Arm",
-			rightHand,
-			Vector3.new(-0.42, 0.28, 0),
-			avatarArmColor("RightArmColor3")
-		)
+		armRear = aimLocal.Position
+	end
+	if built.muzzle then
+		armMuzzle = model:GetPivot():ToObjectSpace(built.muzzle.CFrame).Position
+	end
+	armBackVector = (armRear - armMuzzle).Unit
+	local rightHand = armRear:Lerp(armMuzzle, 0.14) + Vector3.new(-0.12, -0.62, 0.18)
+	local leftHand = armRear:Lerp(armMuzzle, 0.56) + Vector3.new(0.12, -0.54, 0)
+	makeArm("ViewmodelLeftArm", "Left Arm", leftHand, Vector3.new(0.42, 0.28, 0), avatarArmColor("LeftArmColor3"))
+	makeArm("ViewmodelRightArm", "Right Arm", rightHand, Vector3.new(-0.42, 0.28, 0), avatarArmColor("RightArmColor3"))
+	if #armRig == 0 then
+		warn("[Viewmodel] arm rig is empty")
 	end
 
 	-- Отладчик не должен валить весь viewmodel, если что-то не сошлось.
@@ -526,7 +524,7 @@ function Viewmodel.start(): Handle
 			end
 			wasGrounded = state.grounded
 			landDip += (0 - landDip) * (1 - math.exp(-14 * dt))
-			jumpKick += (0 - jumpKick) * (1 - math.exp(-Tuning.ViewmodelJumpKickRecovery * dt))
+			jumpKick += (0 - jumpKick) * (1 - math.exp(-8 * dt))
 			kick += (0 - kick) * (1 - math.exp(-16 * dt))
 			local shakeDecay = math.exp(-22 * dt)
 			shakePitch *= shakeDecay
@@ -653,10 +651,14 @@ function Viewmodel.start(): Handle
 				* sway
 				* CFrame.new(
 					bobX * bobScale + walkShift * moveScale + lateralSmooth * Tuning.ViewmodelStrafePosition * moveScale,
-					bobY * bobScale + landDip * (1 - aimBlend * 0.45) - jumpKick * moveScale,
+					bobY * bobScale + landDip * (1 - aimBlend * 0.45) - jumpKick * (1 - aimBlend * 0.35),
 					0
 				)
-				* CFrame.Angles(airTilt * tiltScale + jumpKick * 2 * moveScale, 0, (lateralLean + walkSway) * tiltScale)
+				* CFrame.Angles(
+					airTilt * tiltScale + jumpKick * 1.4 * (1 - aimBlend * 0.35),
+					0,
+					(lateralLean + walkSway) * tiltScale
+				)
 				* kickPose
 			pose = pose * CFrame.new():Lerp(slidePose, slideBlend * moveScale)
 			pose = pose * CFrame.new():Lerp(sprintPose, sprintBlend * moveScale)
