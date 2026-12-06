@@ -220,6 +220,15 @@ function Input.suppressSprint()
 	lastSprintRelease = -math.huge
 end
 
+-- Вернуть спринт, если Shift всё ещё физически зажат.
+function Input.restoreSprint()
+	sprintSuppressed = false
+	if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+		sprintHeld = true
+		sprintLatched = true
+	end
+end
+
 function Input.isCrouching(): boolean
 	if isTyping() then
 		return false

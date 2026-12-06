@@ -660,6 +660,10 @@ function Controller.suppressSprint()
 	state.tacSprintTime = 0
 end
 
+function Controller.restoreSprint()
+	Input.restoreSprint()
+end
+
 function Controller.isSliding(): boolean
 	return state.sliding
 end

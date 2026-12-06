@@ -26,6 +26,7 @@ local sequence = 0
 local firing = false
 local aiming = false
 local adsFromSlide = false
+local restoreSprintAfterAction = false
 local accumulator = 0
 local shotIndex = 0
 local lastShotAt = 0
@@ -629,6 +630,7 @@ function WeaponController.start()
 		-- зависеть от того, что Roblox посчитал клик обработанным.
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
 			aiming = true
+			restoreSprintAfterAction = false
 			adsFromSlide = Controller.isSliding() or Controller.isDiving()
 			Controller.setAiming(true)
 			crosshair.setVisible(false)
@@ -656,7 +658,11 @@ function WeaponController.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			firing = false
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			local wasAiming = aiming
 			aiming = false
+			if wasAiming and (Controller.isSliding() or Controller.isDiving()) then
+				restoreSprintAfterAction = true
+			end
 			adsFromSlide = false
 			Controller.setAiming(false)
 			crosshair.setVisible(true)
@@ -667,6 +673,10 @@ function WeaponController.start()
 		crosshair.update(dt)
 
 		local slidingOrDiving = Controller.isSliding() or Controller.isDiving()
+		if restoreSprintAfterAction and not slidingOrDiving then
+			Controller.restoreSprint()
+			restoreSprintAfterAction = false
+		end
 		-- Если зум начался в слайде/дайве, на выходе из действия Shift
 		-- сбрасывается в ран, а ADS остаётся. Новое нажатие Shift уже
 		-- снимает ADS обычным правилом.
