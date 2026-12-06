@@ -589,6 +589,10 @@ function Controller.isCrouching(): boolean
 	return state.crouching
 end
 
+function Controller.isProne(): boolean
+	return state.prone
+end
+
 function Controller.setAiming(value: boolean)
 	CameraFx.setAiming(value)
 	local current = viewmodel

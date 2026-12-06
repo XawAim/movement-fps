@@ -115,10 +115,13 @@ local function onFireRequest(player: Player, payload: any)
 		-- прицел с учётом паттерна отдачи. Разброс — только от бедра.
 		shotState.bloom = 0
 	else
-		local crouchScale = if payload.crouching == true then feel.crouchSpreadMultiplier else 1
-		local baseSpread = math.rad(weapon.spreadDeg) * crouchScale
-		local maxBloom = feel.maxBloom * crouchScale
-		local spread = baseSpread + math.min(maxBloom, shotState.bloom * crouchScale)
+		local stanceScale = if payload.prone == true
+			then feel.proneSpreadMultiplier
+			elseif payload.crouching == true then feel.crouchSpreadMultiplier
+			else 1
+		local baseSpread = math.rad(weapon.spreadDeg) * stanceScale
+		local maxBloom = feel.maxBloom * stanceScale
+		local spread = baseSpread + math.min(maxBloom, shotState.bloom * stanceScale)
 		local rng = Random.new(payload.sequence * 7919 + player.UserId)
 		local right = aimDirection:Cross(Vector3.yAxis)
 		if right.Magnitude < 1e-4 then

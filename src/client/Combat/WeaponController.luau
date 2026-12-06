@@ -368,11 +368,16 @@ function WeaponController.start()
 			direction = { x = direction.X, y = direction.Y, z = direction.Z },
 			ads = aiming,
 			crouching = Controller.isCrouching(),
+			prone = Controller.isProne(),
 		})
 
 		-- Отдача и визуальный фидбек сразу, не ждём сервер.
 		-- В ADS — читаемый паттерн, от бедра — только тряска без подрыва.
 		local now = os.clock()
+		local stanceRecoilScale = if Controller.isProne()
+			then feel.proneRecoilMultiplier
+			elseif Controller.isCrouching() then feel.crouchRecoilMultiplier
+			else 1
 		if aiming then
 			if now - lastShotAt > feel.recoilReset then
 				shotIndex = 0
@@ -382,22 +387,22 @@ function WeaponController.start()
 			local pattern = feel.recoilPattern
 			local step = pattern[((shotIndex - 1) % #pattern) + 1]
 			CameraFx.addRecoil(
-				math.rad(step.pitchDeg) * feel.adsRecoilMultiplier,
-				math.rad(step.yawDeg) * feel.adsRecoilMultiplier,
+				math.rad(step.pitchDeg) * feel.adsRecoilMultiplier * stanceRecoilScale,
+				math.rad(step.yawDeg) * feel.adsRecoilMultiplier * stanceRecoilScale,
 				feel.recoilRecovery
 			)
 			CameraFx.addScreenShake(
-				(math.random() * 2 - 1) * feel.adsScreenShake,
-				(math.random() * 2 - 1) * feel.adsScreenShake,
-				math.rad((math.random() * 2 - 1) * feel.adsScreenShakeRoll),
+				(math.random() * 2 - 1) * feel.adsScreenShake * stanceRecoilScale,
+				(math.random() * 2 - 1) * feel.adsScreenShake * stanceRecoilScale,
+				math.rad((math.random() * 2 - 1) * feel.adsScreenShakeRoll * stanceRecoilScale),
 				feel.shakeRecovery
 			)
 			Controller.shakeViewmodel(
-				math.rad((math.random() * 2 - 1) * feel.adsShakePitchDeg),
-				math.rad((math.random() * 2 - 1) * feel.adsShakeYawDeg),
-				feel.shakeBack
+				math.rad((math.random() * 2 - 1) * feel.adsShakePitchDeg * stanceRecoilScale),
+				math.rad((math.random() * 2 - 1) * feel.adsShakeYawDeg * stanceRecoilScale),
+				feel.shakeBack * stanceRecoilScale
 			)
-			Controller.kickViewmodel(feel.viewmodelKick * 0.4)
+			Controller.kickViewmodel(feel.viewmodelKick * 0.4 * stanceRecoilScale)
 		else
 			shotIndex = 0
 			lastShotAt = now

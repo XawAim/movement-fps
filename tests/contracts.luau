@@ -54,6 +54,7 @@ return function(Framework)
 			direction = { x = 2, y = 0, z = 0 },
 			ads = false,
 			crouching = false,
+			prone = false,
 		}
 		Framework.falsy(Contracts.FireRequest.validate(base))
 		base.direction = { x = 1, y = 0, z = 0 }

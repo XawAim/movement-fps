@@ -36,6 +36,7 @@ export type FireRequest = {
 	direction: Vec3,
 	ads: boolean,
 	crouching: boolean,
+	prone: boolean,
 }
 
 export type ShotResult = {
@@ -222,6 +223,9 @@ function Contracts.FireRequest.validate(payload: any): (boolean, string?)
 	end
 	if type(payload.crouching) ~= "boolean" then
 		return fail("FireRequest.crouching must be boolean")
+	end
+	if type(payload.prone) ~= "boolean" then
+		return fail("FireRequest.prone must be boolean")
 	end
 	local length = math.sqrt(
 		payload.direction.x * payload.direction.x
