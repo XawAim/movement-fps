@@ -129,6 +129,16 @@ local function onSnapshot(player: Player, payload: any)
 	end
 	guard.lastSequence = payload.sequence
 
+	-- Атрибуты для ThirdPersonAnimator на клиентах других игроков.
+	local snapVel = payload.velocity
+	if character and type(snapVel) == "table" then
+		local vx, vy, vz = tonumber(snapVel.x) or 0, tonumber(snapVel.y) or 0, tonumber(snapVel.z) or 0
+		character:SetAttribute("MoveState", tostring(payload.state))
+		character:SetAttribute("MoveSpeed", math.sqrt(vx * vx + vz * vz))
+		character:SetAttribute("MoveVelY", vy)
+		character:SetAttribute("MoveGrounded", payload.grounded == true)
+	end
+
 	local now = os.clock()
 	local position = Vector3.new(payload.position.x, payload.position.y, payload.position.z)
 

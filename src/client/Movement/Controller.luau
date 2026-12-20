@@ -522,6 +522,16 @@ local function step(dt: number)
 	end
 	CameraFx.setTarget(FovConfig.BaseFov + fovAdd, drop, roll, shift)
 
+	-- Атрибуты для ThirdPersonAnimator (свой персонаж): локальные, не реплицируются.
+	local animCharacter = currentBody.root.Parent
+	if animCharacter then
+		animCharacter:SetAttribute("MoveState", describeState(state, grounded, Input.isSprinting(), mantling))
+		animCharacter:SetAttribute("MoveSpeed", speed)
+		animCharacter:SetAttribute("MoveVelY", vertical)
+		animCharacter:SetAttribute("MoveGrounded", grounded)
+		animCharacter:SetAttribute("MoveLateral", lateral)
+	end
+
 	local currentViewmodel = viewmodel
 	if currentViewmodel then
 		currentViewmodel.setState({

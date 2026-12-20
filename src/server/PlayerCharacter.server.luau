@@ -164,6 +164,22 @@ local function attachVisual(base: Model, source: Model): boolean
 	)
 	visual:PivotTo(visual:GetPivot() + (targetCenter - meshCFrame.Position))
 
+	-- Все части визуала висят на одном невидимом Anchored-руте VisualRoot.
+	-- Клиентский ThirdPersonAnimator каждый кадр ставит VisualRoot.CFrame =
+	-- HRP.CFrame * поза (изменения CFrame привязанной части не реплицируются).
+	local visualRoot = Instance.new("Part")
+	visualRoot.Name = "VisualRoot"
+	visualRoot.Size = Vector3.new(0.2, 0.2, 0.2)
+	visualRoot.Transparency = 1
+	visualRoot.Anchored = true
+	visualRoot.CanCollide = false
+	visualRoot.CanQuery = false
+	visualRoot.CanTouch = false
+	visualRoot.CastShadow = false
+	visualRoot.Massless = true
+	visualRoot.CFrame = baseRoot.CFrame
+	visualRoot.Parent = base
+
 	for _, part in parts do
 		if not part.Parent then
 			continue
@@ -176,10 +192,13 @@ local function attachVisual(base: Model, source: Model): boolean
 		part.Massless = true
 
 		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = baseRoot
+		weld.Name = "VisualWeld"
+		weld.Part0 = visualRoot
 		weld.Part1 = part
-		weld.Parent = baseRoot
+		weld.Parent = visualRoot
 	end
+
+
 
 	baseRoot.Transparency = 1
 	baseRoot.LocalTransparencyModifier = 1

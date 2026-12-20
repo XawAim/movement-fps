@@ -10,6 +10,7 @@ local Logger = require(Shared:WaitForChild("Logger"))
 
 local Controller = require(script.Parent.Movement.Controller)
 local MovementReplication = require(script.Parent.Movement.MovementReplication)
+local ThirdPersonAnimator = require(script.Parent.Character.ThirdPersonAnimator)
 local FpsCounter = require(script.Parent.Debug.FpsCounter)
 local FovChanger = require(script.Parent.Debug.FovChanger)
 local MapCatalogUi = require(script.Parent.Debug.MapCatalogUi)
@@ -33,6 +34,7 @@ Logger.info("Client", string.format("boot v%s (%s)", Config.Version, Config.Envi
 
 Controller.start()
 MovementReplication.start()
+ThirdPersonAnimator.start()
 -- Dev-панели (FPS, FOV, каталог карт) — показываем, пока включены dev-инструменты.
 if Config.ShowDevTools then
 	FpsCounter.start()
