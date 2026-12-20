@@ -18,6 +18,9 @@
 			"$className": "StarterPlayer",
 			"StarterPlayerScripts": {
 				"$className": "StarterPlayerScripts",
+				"CustomCharacterHider": {
+					"$path": "src/starterscripts/CustomCharacterHider.client.luau"
+				},
 				"Client": {
 					"$path": "src/client"
 				}
